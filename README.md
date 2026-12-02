@@ -1,0 +1,90 @@
+# $CERBERUS: liquidation guard for Hyperliquid
+
+🐕 Three heads, three warnings. Liquidation has to get past Cerberus first.
+
+A Telegram bot that watches Hyperliquid perp positions and warns you before you
+get liquidated. Watching is read-only: you give it a wallet address, never a key.
+The bot owner can also turn on **auto-protect**, which trims a position that is
+about to be liquidated, through a Hyperliquid API wallet that can trade but
+cannot withdraw.
+
+## What it does
+
+- **Watch any wallet:** `/watch 0x… name`. Hyperliquid positions are public, so no keys are needed.
+- **Three alert levels**, measured as the distance from the current price to the liquidation price:
+  - 🟡 growl at 15% · 🟠 bark at 8% · 🔴 bite at 4%
+  - Each person can change theirs: `/levels 20 10 5`.
+- **Account-wide alert:** it also watches margin used against account value. Hyperliquid liquidates at 100%; alerts fire at 50%, 70% and 85%.
+- **No spam:**
+  - one alert per level change;
+  - 🔴 repeats every 10 minutes while it stays critical;
+  - "back to safe" only once a position clearly recovers (a 25% buffer, so it doesn't flap at a boundary);
+  - "position closed" when it's gone.
+- **`/status`** shows every position, its liquidation price and how far away it is.
+- **Auto-protect** (owner only, off by default, dry run until you set `CERB_LIVE=1`). On a 🔴 alert for your own account it does one of two things:
+  - cuts 25% of that position with a reduce-only market order (3% max slippage);
+  - for isolated positions, adds a set amount of margin first, if you have it free.
+
+  Limits: at most once per coin every 5 minutes, and at most 6 actions a day. It never touches anyone else's wallet.
+
+## Run it
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt          # pinned; hyperliquid-python-sdk 0.24.1
+python -m cerberus.main status 0xANY_ADDRESS   # quick report, no Telegram needed
+cp .env.example .env                       # fill in, then: set -a; . ./.env; set +a
+python -m cerberus.main bot
+```
+
+1. Create the bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`.
+2. Message your bot `/start`, then get your chat id (for example from @userinfobot) and set `CERB_OWNER_CHAT_ID`.
+
+## Turning on auto-protect (your own account only)
+
+1. On Hyperliquid go to **More → API** and create an API wallet. Approve it from your main wallet. API wallets can place orders but **cannot withdraw**.
+2. Set these:
+   - `CERB_ACCOUNT` = your main address
+   - `CERB_AGENT_KEY` = the API wallet's private key (never your main key)
+3. Leave `CERB_LIVE=0` at first. In Telegram send `/auto on`. Each 🔴 alert then also tells you what it *would* have done.
+4. When you're happy, set `CERB_LIVE=1` and restart.
+
+**Optional builder fee:** set `CERB_BUILDER` and `CERB_BUILDER_FEE` to add a fee to auto-trims. Your account must approve that builder on Hyperliquid first. This is where a $CERBERUS fee share would come from, once trades go through it.
+
+## Tests
+
+`python tests/test_cerberus.py` runs 18 checks with no network: risk maths, alert flow (thresholds, no repeats, 10-min critical repeat, hysteresis, recovery, closed positions) and auto-protect (off by default, dry run, cooldown, own account only, isolated margin first).
+
+These also ran against live Hyperliquid:
+
+- live status reports on real leaderboard accounts;
+- a real alert firing on a live position;
+- a signed order sent to Hyperliquid **testnet** from a fresh wallet. Testnet recognised the signer, which shows the signing and order format are correct. It was rejected only because that wallet has no account.
+
+## Limits
+
+- It checks every 20 seconds (`POLL_SEC`). A crash faster than that can still liquidate you, so it's a warning system, not insurance.
+- The liquidation price comes from Hyperliquid itself. For cross margin it moves as your other positions move, which Cerberus picks up each cycle.
+- Auto-trim sells at market. In a fast crash that can mean slippage up to the 3% cap, and the order fails if the price moves further than that.
+- Auto-protect is single-account, for whoever runs the bot. Offering it to other users means each of them giving the bot an API key. That's a bigger trust and legal step: get advice first, especially in the UK.
+- Perps are high-risk. Pitch Cerberus as a risk tool, never as protection from losses.
+
+## In Telegram
+
+- **Cards, not walls of text.** Alerts and `/status` arrive as Cerberus cards (Oxanium, green-blue). Each one has the full numbers in its caption, so they're readable in notifications and searchable.
+- **`/start`** plays the animated welcome card.
+- **Buttons** under every alert:
+  - 📊 **Status** shows the full status card;
+  - 🔕 **Mute 1h** silences growls and barks for that chat for an hour. **Bites always come through.**
+- **Fallback:** if a card can't render, the same alert goes out as text, so a warning is never lost.
+- **Profile:** on start-up the bot sets its command menu, short description and description. The profile photo is `cerberus/assets/profile.png`. Bots can't set their own photo, so upload it in @BotFather with `/setuserpic`.
+
+## Deploy
+
+The cards need Chromium, so it runs from the `Dockerfile` (based on Playwright's official image). `render.yaml` sets up a Docker background worker with a 1 GB disk for the database. That needs Render's Starter plan or above, because free instances can't run workers or keep a disk.
+
+1. Push this folder to a GitHub repo.
+2. In Render choose **New → Blueprint** and pick the repo.
+3. Fill in `TELEGRAM_BOT_TOKEN` and `CERB_OWNER_CHAT_ID`.
+
+Tests: `python tests/test_cerberus.py` (18 checks) and `python tests/test_telegram.py` (11 checks). Neither needs a network connection.

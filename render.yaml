@@ -1,0 +1,23 @@
+services:
+  - type: worker
+    name: cerberus
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: CERB_OWNER_CHAT_ID
+        sync: false
+      - key: CERB_ACCOUNT
+        sync: false
+      - key: CERB_AGENT_KEY
+        sync: false
+      - key: CERB_LIVE
+        value: "0"
+    disk:
+      name: cerberus-data
+      mountPath: /var/data
+      sizeGB: 1
