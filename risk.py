@@ -1,0 +1,100 @@
+"""Pure risk maths on a Hyperliquid clearinghouseState. No network calls here."""
+
+LEVELS = ["safe", "warn", "danger", "critical"]
+ICON = {"safe": "🟢", "warn": "🟡", "danger": "🟠", "critical": "🔴"}
+
+
+def _num(x, default=None):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return default
+
+
+def level_for_distance(dist_pct, warn, danger, critical):
+    if dist_pct is None:
+        return "safe"
+    if dist_pct <= critical:
+        return "critical"
+    if dist_pct <= danger:
+        return "danger"
+    if dist_pct <= warn:
+        return "warn"
+    return "safe"
+
+
+def level_for_ratio(ratio_pct, warn, danger, critical):
+    if ratio_pct is None:
+        return "safe"
+    if ratio_pct >= critical:
+        return "critical"
+    if ratio_pct >= danger:
+        return "danger"
+    if ratio_pct >= warn:
+        return "warn"
+    return "safe"
+
+
+def assess(state, warn, danger, critical, acct_warn, acct_danger, acct_critical):
+    """Return {'account': {...}, 'positions': [...]} with a level on each."""
+    out = []
+    for ap in state.get("assetPositions", []):
+        p = ap.get("position", {})
+        szi = _num(p.get("szi"), 0.0)
+        if not szi:
+            continue
+        size = abs(szi)
+        value = _num(p.get("positionValue"), 0.0)
+        mark = value / size if size else None          # positionValue = |size| * mark
+        liq = _num(p.get("liquidationPx"))
+        side = "long" if szi > 0 else "short"
+        dist = None
+        if liq and mark:
+            # how far price must move against you, as % of the current price
+            dist = (mark - liq) / mark * 100 if side == "long" else (liq - mark) / mark * 100
+            dist = max(dist, 0.0)
+        lev = p.get("leverage") or {}
+        out.append({
+            "coin": p.get("coin"), "side": side, "size": size, "szi": szi,
+            "entry": _num(p.get("entryPx")), "mark": mark, "liq": liq, "dist_pct": dist,
+            "value": value, "pnl": _num(p.get("unrealizedPnl"), 0.0),
+            "lev": lev.get("value"), "margin_type": lev.get("type", "cross"),
+            "margin_used": _num(p.get("marginUsed"), 0.0),
+            "level": level_for_distance(dist, warn, danger, critical),
+        })
+    out.sort(key=lambda x: (x["dist_pct"] is None, x["dist_pct"] if x["dist_pct"] is not None else 0))
+    acct_value = _num((state.get("crossMarginSummary") or state.get("marginSummary") or {}).get("accountValue"), 0.0)
+    maint = _num(state.get("crossMaintenanceMarginUsed"), 0.0)
+    ratio = (maint / acct_value * 100) if acct_value > 0 else (100.0 if maint > 0 else None)
+    account = {
+        "value": acct_value, "maint": maint, "ratio_pct": ratio,
+        "withdrawable": _num(state.get("withdrawable"), 0.0),
+        "level": level_for_ratio(ratio, acct_warn, acct_danger, acct_critical) if out else "safe",
+    }
+    return {"account": account, "positions": out}
+
+
+def worse(a, b):
+    return LEVELS.index(a) > LEVELS.index(b)
+
+
+def fmt_px(x):
+    if x is None:
+        return "–"
+    if x >= 1000:
+        return f"{x:,.0f}"
+    if x >= 1:
+        return f"{x:,.2f}"
+    return f"{x:.6g}"
+
+
+def describe(pos):
+    if pos["dist_pct"] is None:
+        d = "no liquidation price"
+    elif pos["dist_pct"] > 100:
+        d = "far from liquidation"
+    else:
+        d = f"{pos['dist_pct']:.1f}% from liquidation"
+    lev = f" {pos['lev']}x" if pos.get("lev") else ""
+    return (f"{ICON[pos['level']]} {pos['coin']} {pos['side']}{lev} {pos['margin_type']}: "
+            f"mark {fmt_px(pos['mark'])}, liq {fmt_px(pos['liq'])} ({d}), PnL {pos['pnl']:+,.0f}")

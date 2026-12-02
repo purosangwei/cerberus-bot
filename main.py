@@ -1,0 +1,457 @@
+"""$CERBERUS: liquidation guard for Hyperliquid, in Telegram.
+
+  python -m cerberus.main status <address>   # print a position report, no Telegram needed
+  python -m cerberus.main bot                # run the Telegram bot + monitor (needs TELEGRAM_BOT_TOKEN)
+"""
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+import traceback
+
+import requests
+
+from . import config as C
+from . import cards
+from .monitor import check, short, status_text
+from .risk import assess
+from .protect import Protector
+from .store import Store
+
+ASSETS = os.path.join(os.path.dirname(__file__), "assets")
+ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
+_S = requests.Session()
+
+
+def fetch_state(address):
+    r = _S.post(C.API_URL + "/info", json={"type": "clearinghouseState", "user": address}, timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+HELP = """<b>C E R B E R U S</b>
+<i>Liquidation guard for Hyperliquid</i>
+
+<blockquote>🟡  <b>GROWL</b>   ·  15% from liquidation
+🟠  <b>BARK</b>     ·  8%
+🔴  <b>BITE</b>      ·  4%</blockquote>
+
+<b>▸ Start</b>
+/watch <code>0xYourAddress name</code>
+<i>Read-only. Cerberus never asks for a key.</i>
+
+<b>▸ Commands</b>
+/status  ·  positions right now
+/list  ·  wallets on guard
+/levels <code>15 8 4</code>  ·  set your alerts
+/unwatch <code>name</code>  ·  stop guarding
+
+<code>checks every 20s · a warning, not insurance</code>"""
+
+
+DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid positions.\n\n"
+               "Send /watch with your wallet address. No keys, no sign-up.\n"
+               "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
+               "It checks every 20 seconds. It's a warning, not insurance.")
+
+def _b(text, data):
+    return {"text": text, "callback_data": data}
+
+
+MAIN_KB = {"inline_keyboard": [
+    [_b("🛡  Guard a wallet", "guard")],
+    [_b("📊  Status", "status"), _b("👛  Wallets", "wallets")],
+    [_b("⚙️  Levels", "levels"), _b("🐕  Heads", "how")]]}
+BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
+ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
+PRESETS = [("Early", (20, 10, 5)), ("Default", (15, 8, 4)), ("Late", (10, 5, 2.5))]
+
+WELCOME = ("<b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
+           "Liquidation alerts for Hyperliquid. No keys, no sign-up.\nTap a button to start.")
+MENU = "<b>C E R B E R U S</b>  ·  <i>menu</i>"
+
+
+def uk_time():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("Europe/London")).strftime("%H:%M UK")
+
+
+def _health_server(port):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"cerberus ok")
+
+        def log_message(self, *a):
+            pass
+    HTTPServer(("0.0.0.0", port), H).serve_forever()
+
+
+class Bot:
+    def __init__(self):
+        self.store = Store()
+        self.lock = threading.Lock()
+        self.protector = Protector(self.store)
+        self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
+
+    def send(self, chat, text, kb=None, html=False):
+        try:
+            body = {"chat_id": chat, "text": text, "disable_web_page_preview": True}
+            if html:
+                body["parse_mode"] = "HTML"
+            if kb:
+                body["reply_markup"] = kb
+            _S.post(self.api + "/sendMessage", json=body, timeout=15)
+        except Exception:
+            pass
+
+    # ---------------------------------------------------------------- cards
+    def _send_file(self, method, field, chat, path, caption, kb=None, html=False):
+        data = {"chat_id": str(chat), "caption": caption[:1000]}
+        if html:
+            data["parse_mode"] = "HTML"
+        if kb:
+            data["reply_markup"] = json.dumps(kb)
+        with open(path, "rb") as fh:
+            r = _S.post(f"{self.api}/{method}", data=data, files={field: fh}, timeout=60)
+        return r.ok and r.json().get("ok")
+
+    def send_card(self, chat, html_doc, caption, kb=None, tag=None):
+        """Render a card on the film's stage and send it as a photo; fall back to plain text if rendering fails."""
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                path = os.path.join(d, "card.png")
+                if tag:
+                    cards.render_staged(html_doc, path, *tag, scale=1.5)
+                else:
+                    cards.render(html_doc, path, scale=1.5)
+                if self._send_file("sendPhoto", "photo", chat, path, caption, kb):
+                    return
+        except Exception:
+            traceback.print_exc()
+        self.send(chat, caption, kb)
+
+    def send_welcome(self, chat):
+        path = os.path.join(ASSETS, "welcome.mp4")
+        try:
+            if os.path.exists(path) and self._send_file("sendAnimation", "animation", chat, path, WELCOME, MAIN_KB, html=True):
+                return
+        except Exception:
+            traceback.print_exc()
+        self.send(chat, WELCOME, MAIN_KB, html=True)
+
+    # ---------------------------------------------------------------- menu screens (image + buttons)
+    def panel(self, name, html_fn):
+        return cards.render_cached(name, html_fn(), os.path.join(C.DATA_DIR, "img"))
+
+    def send_photo(self, chat, path, caption, kb):
+        try:
+            if self._send_file("sendPhoto", "photo", chat, path, caption, kb, html=True):
+                return
+        except Exception:
+            traceback.print_exc()
+        self.send(chat, caption, kb, html=True)
+
+    def screen(self, chat, which):
+        if which == "menu":
+            return self.send_photo(chat, os.path.join(ASSETS, "menu.jpg"), MENU, MAIN_KB)
+        if which == "guard":
+            with self.lock:
+                self.store.put(f"await:{chat}", "watch")
+            return self.send_photo(chat, self.panel("guard", cards.guard_panel),
+                                   "Paste your Hyperliquid address below 👇\n<code>0xYourAddress name</code>", BACK_KB)
+        if which == "how":
+            return self.send_photo(chat, self.panel("how", cards.how_panel),
+                                   "🟡 <b>Growl</b> · 🟠 <b>Bark</b> · 🔴 <b>Bite</b>\nEach alert comes with <b>Status</b> and <b>Mute 1h</b>. Bites ignore mute.", BACK_KB)
+        if which == "levels":
+            lv = self.levels_of(chat)
+            return self.send_photo(chat, self.levels_img(lv), self.levels_caption(lv), self.levels_kb(lv))
+        if which == "wallets":
+            text, kb = self.wallets_view(chat)
+            if text is None:
+                return self.screen(chat, "guard")
+            return self.send(chat, text, kb, html=True)
+
+    def levels_of(self, chat):
+        with self.lock:
+            ws = self.store.watches(chat)
+            pref = self.store.get(f"levels:{chat}")
+        if ws:
+            return (ws[0]["warn"], ws[0]["danger"], ws[0]["critical"])
+        if pref:
+            return tuple(float(x) for x in pref.split(","))
+        return (C.WARN_PCT, C.DANGER_PCT, C.CRITICAL_PCT)
+
+    def levels_img(self, lv):
+        return cards.render_cached("levels_" + "_".join(f"{x:g}" for x in lv), cards.levels_panel(*lv), os.path.join(C.DATA_DIR, "img"))
+
+    def levels_caption(self, lv):
+        return f"Alerts at <b>{lv[0]:g}%</b> · <b>{lv[1]:g}%</b> · <b>{lv[2]:g}%</b> from liquidation.\nPick a preset, or send <code>/levels 12 6 3</code>"
+
+    def levels_kb(self, lv):
+        row = [_b(("● " if tuple(float(x) for x in v) == tuple(lv) else "") + f"{n} {v[0]:g}·{v[1]:g}·{v[2]:g}", "lv:" + ",".join(f"{x:g}" for x in v))
+               for n, v in PRESETS]
+        return {"inline_keyboard": [row, [_b("◂  Menu", "menu")]]}
+
+    def wallets_view(self, chat):
+        with self.lock:
+            ws = self.store.watches(chat)
+        if not ws:
+            return None, None
+        lines = ["<b>👛  On guard</b>", ""]
+        rows = []
+        for w in ws:
+            name = short(w["address"], w["label"])
+            lines.append(f"<b>{html.escape(name)}</b>  <code>{w['address'][:6]}…{w['address'][-4:]}</code>")
+            rows.append([_b(f"📊  {name}", "st:" + w["address"]), _b("✖  Remove", "rm:" + w["address"])])
+        rows.append([_b("➕  Add wallet", "guard"), _b("◂  Menu", "menu")])
+        return "\n".join(lines), {"inline_keyboard": rows}
+
+    def edit_photo(self, chat, msg_id, path, caption, kb):
+        try:
+            media = {"type": "photo", "media": "attach://p", "caption": caption, "parse_mode": "HTML"}
+            with open(path, "rb") as fh:
+                r = _S.post(self.api + "/editMessageMedia", data={"chat_id": str(chat), "message_id": str(msg_id),
+                            "media": json.dumps(media), "reply_markup": json.dumps(kb)}, files={"p": fh}, timeout=60)
+            return r.ok
+        except Exception:
+            traceback.print_exc()
+            return False
+
+    def watch(self, chat, address, label=""):
+        with self.lock:
+            if len(self.store.watches(chat)) >= 10:
+                return self.send(chat, "You can guard up to 10 wallets. Remove one first.", BACK_KB)
+            self.store.add_watch(chat, address, label)
+            pref = self.store.get(f"levels:{chat}")
+            if pref:
+                self.store.set_levels(chat, *(float(x) for x in pref.split(",")))
+            self.store.put(f"await:{chat}", "")
+            w = [x for x in self.store.watches(chat) if x["address"] == address.lower()][0]
+        self.send(chat, f"🛡  <b>Guarding {html.escape(short(address.lower(), label))}.</b>\nI'll warn you as positions near liquidation.", html=True)
+        self.send_status(chat, w)
+
+    def send_status(self, chat, w):
+        name = short(w["address"], w["label"])
+        try:
+            state = fetch_state(w["address"])
+        except Exception:
+            return self.send(chat, name + ": couldn't reach Hyperliquid just now.")
+        a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
+        text = status_text(state, w, w["address"])
+        if not a["positions"]:
+            return self.send(chat, text, ALERT_KB)
+        self.send_card(chat, cards.status_card(a["account"], a["positions"], name, uk_time()), text, ALERT_KB,
+                       cards.status_tag(a["account"], a["positions"]))
+
+    def muted(self, chat):
+        with self.lock:
+            return float(self.store.get(f"mute:{chat}", 0) or 0) > time.time()
+
+    # ---------------------------------------------------------------- commands
+    def handle(self, chat, text):
+        parts = text.strip().split()
+        if not parts:
+            return
+        cmd, args = parts[0].split("@")[0].lower(), parts[1:]
+        owner = C.OWNER_CHAT_ID and str(chat) == str(C.OWNER_CHAT_ID)
+        with self.lock:
+            waiting = self.store.get(f"await:{chat}") == "watch"
+        if cmd == "/start":
+            return self.send_welcome(chat)
+        if cmd in ("/help", "/menu"):
+            return self.screen(chat, "menu")
+        if not cmd.startswith("/") and ADDR.match(parts[0]):  # pasted an address
+            return self.watch(chat, parts[0], " ".join(parts[1:])[:24])
+        if waiting and not cmd.startswith("/"):
+            return self.send(chat, "That doesn't look like a Hyperliquid address. It's 0x followed by 40 characters.", BACK_KB)
+        if cmd == "/watch":
+            if not args or not ADDR.match(args[0]):
+                return self.screen(chat, "guard")
+            return self.watch(chat, args[0], " ".join(args[1:])[:24])
+        if cmd == "/list":
+            return self.screen(chat, "wallets")
+        if cmd == "/levels" and not args:
+            return self.screen(chat, "levels")
+        with self.lock:
+            if cmd == "/unwatch":
+                if not args:
+                    return self.send(chat, "Which one? /unwatch <address or name>")
+                n = self.store.remove_watch(chat, args[0])
+                return self.send(chat, "Stopped watching it." if n else "I wasn't watching that.")
+            if cmd == "/status":
+                ws = self.store.watches(chat)
+                if args:
+                    k = args[0].lower()
+                    ws = [w for w in ws if w["address"] == k or w["label"].lower() == k]
+                if not ws:
+                    return self.send(chat, "Not watching that. /watch 0xYourAddress")
+                for w in ws[:5]:
+                    self.send_status(chat, w)
+                return
+            if cmd == "/levels":
+                try:
+                    a, b, c = (float(x) for x in args[:3])
+                    assert 0 < c < b < a <= 90
+                except Exception:
+                    return self.send(chat, "Send three numbers, biggest first, e.g. /levels 15 8 4")
+                self.store.set_levels(chat, a, b, c)
+                self.store.put(f"levels:{chat}", f"{a:g},{b:g},{c:g}")
+                return self.send(chat, f"Alerts set at {a:g}% / {b:g}% / {c:g}% from liquidation.", BACK_KB)
+            if cmd == "/auto":
+                if not owner:
+                    return self.send(chat, "Auto-protect is only for the bot owner's own account.")
+                sub = (args[0].lower() if args else "status")
+                if sub in ("on", "off"):
+                    if sub == "on" and not C.ACCOUNT:
+                        return self.send(chat, "Set CERB_ACCOUNT (and CERB_AGENT_KEY to act for real) first.")
+                    self.store.put("auto", sub)
+                mode = "LIVE" if C.LIVE and self.protector.ex else "dry run"
+                return self.send(chat, f"Auto-protect is {self.store.get('auto', 'off')} ({mode}). On a 🔴 alert for "
+                                       f"{short(C.ACCOUNT.lower()) if C.ACCOUNT else 'your account'}, I cut {C.TRIM_PCT:g}% of that position"
+                                       f"{' or add $%g margin if isolated' % C.ADD_MARGIN_USD if C.ADD_MARGIN_USD else ''}. "
+                                       f"Max {C.MAX_ACTIONS_PER_DAY} actions a day, {C.ACTION_COOLDOWN_MIN:g} min apart per coin.")
+            return self.send(chat, "I don't know that one.", MAIN_KB)
+
+    def on_button(self, cq):
+        chat = (cq.get("message") or {}).get("chat", {}).get("id")
+        data = cq.get("data", "")
+        note = ""
+        msg_id = (cq.get("message") or {}).get("message_id")
+        if chat is not None:
+            if data in ("menu", "guard", "how", "levels", "wallets"):
+                self.screen(chat, data)
+            elif data == "status":
+                with self.lock:
+                    ws = self.store.watches(chat)
+                if not ws:
+                    self.screen(chat, "guard")
+                for w in ws[:5]:
+                    self.send_status(chat, w)
+            elif data.startswith("st:"):
+                with self.lock:
+                    ws = [w for w in self.store.watches(chat) if w["address"] == data[3:]]
+                for w in ws:
+                    self.send_status(chat, w)
+            elif data.startswith("rm:"):
+                with self.lock:
+                    self.store.remove_watch(chat, data[3:])
+                note = "Removed."
+                text, kb = self.wallets_view(chat)
+                try:
+                    _S.post(self.api + "/editMessageText", json={"chat_id": chat, "message_id": msg_id, "parse_mode": "HTML",
+                            "text": text or "Nothing on guard now.", "reply_markup": kb or MAIN_KB}, timeout=15)
+                except Exception:
+                    pass
+            elif data.startswith("lv:"):
+                lv = tuple(float(x) for x in data[3:].split(","))
+                with self.lock:
+                    self.store.set_levels(chat, *lv)
+                    self.store.put(f"levels:{chat}", data[3:])
+                note = f"Alerts at {lv[0]:g}% · {lv[1]:g}% · {lv[2]:g}%"
+                if not self.edit_photo(chat, msg_id, self.levels_img(lv), self.levels_caption(lv), self.levels_kb(lv)):
+                    self.screen(chat, "levels")
+            elif data == "mute":
+                with self.lock:
+                    self.store.put(f"mute:{chat}", time.time() + 3600)
+                note = "Muted for 1 hour. Bites still come through."
+        try:
+            _S.post(self.api + "/answerCallbackQuery", json={"callback_query_id": cq["id"], "text": note}, timeout=10)
+        except Exception:
+            pass
+
+    def setup_profile(self):
+        """Commands menu and the text people see before they press Start."""
+        try:
+            _S.post(self.api + "/setMyCommands", json={"commands": [
+                {"command": "menu", "description": "Open the Cerberus menu"},
+                {"command": "watch", "description": "Guard a wallet: /watch 0x… name"},
+                {"command": "status", "description": "Your positions and distance to liquidation"},
+                {"command": "list", "description": "Wallets I'm guarding"},
+                {"command": "levels", "description": "Alert levels: presets, or /levels 15 8 4"},
+                {"command": "unwatch", "description": "Stop guarding a wallet"},
+                {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid. Growl at 15%, bark at 8%, bite at 4%. No keys needed."}, timeout=15)
+            _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
+        except Exception:
+            traceback.print_exc()
+
+    # ---------------------------------------------------------------- loops
+    def deliver(self, msgs):
+        for chat, text, card in msgs:
+            # mute silences growl and bark for an hour; a bite always comes through
+            if self.muted(chat) and not (card and card["pos"]["level"] == "critical"):
+                continue
+            if card:
+                p = card["pos"]
+                self.send_card(chat, cards.alert_card(p, card["wallet"], uk_time()), text, ALERT_KB,
+                               cards.tag_for(p["level"], p["dist_pct"]))
+            else:
+                self.send(chat, text)
+
+    def monitor_loop(self):
+        while True:
+            try:
+                with self.lock:
+                    msgs, crit = check(self.store, fetch_state)
+                self.deliver(msgs)
+                for addr, pos in crit:
+                    with self.lock:
+                        try:
+                            wd = float(fetch_state(addr).get("withdrawable") or 0)
+                        except Exception:
+                            wd = 0.0
+                        note = self.protector.maybe_act(addr, pos, wd)
+                    if note and C.OWNER_CHAT_ID:
+                        self.send(C.OWNER_CHAT_ID, note)
+            except Exception:
+                traceback.print_exc()
+            time.sleep(C.POLL_SEC)
+
+    def run(self):
+        if not C.TELEGRAM_BOT_TOKEN:
+            sys.exit("Set TELEGRAM_BOT_TOKEN first (create a bot with @BotFather).")
+        self.setup_profile()
+        threading.Thread(target=self.monitor_loop, daemon=True).start()
+        if os.environ.get("PORT"):  # hosted as a web service: answer health checks
+            threading.Thread(target=_health_server, args=(int(os.environ["PORT"]),), daemon=True).start()
+        offset = int(self.store.get("tg_offset", 0) or 0)
+        print("Cerberus running on", C.NETWORK, flush=True)
+        while True:
+            try:
+                r = _S.get(self.api + "/getUpdates", params={"timeout": 25, "offset": offset}, timeout=35).json()
+                for u in r.get("result", []):
+                    offset = u["update_id"] + 1
+                    m = u.get("message") or {}
+                    if m.get("text"):
+                        self.handle(m["chat"]["id"], m["text"])
+                    cq = u.get("callback_query")
+                    if cq:
+                        self.on_button(cq)
+                self.store.put("tg_offset", offset)
+            except Exception:
+                traceback.print_exc()
+                time.sleep(3)
+
+
+def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "status":
+        addr = sys.argv[2]
+        w = {"warn": C.WARN_PCT, "danger": C.DANGER_PCT, "critical": C.CRITICAL_PCT, "label": ""}
+        print(status_text(fetch_state(addr), w, addr.lower()))
+    elif len(sys.argv) >= 2 and sys.argv[1] == "bot":
+        Bot().run()
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()
