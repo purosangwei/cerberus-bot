@@ -81,10 +81,12 @@ These also ran against live Hyperliquid:
 
 ## Deploy
 
-The cards need Chromium, so it runs from the `Dockerfile` (based on Playwright's official image). `render.yaml` sets up a Docker background worker with a 1 GB disk for the database. That needs Render's Starter plan or above, because free instances can't run workers or keep a disk.
+It runs on Render as a Python web service (Starter plan, Frankfurt) with a 1 GB disk for its data. The build installs the requirements and downloads Chromium for the cards into the project folder. `render.yaml` describes exactly that service.
 
-1. Push this folder to a GitHub repo.
-2. In Render choose **New → Blueprint** and pick the repo.
-3. Fill in `TELEGRAM_BOT_TOKEN` and `CERB_OWNER_CHAT_ID`.
+1. In Render choose **New → Blueprint** and pick the repo, or create a Python web service with the build and start commands from `render.yaml`.
+2. Add the 1 GB disk at `/opt/render/project/src/data`.
+3. Fill in `TELEGRAM_BOT_TOKEN` and `CERB_OWNER_CHAT_ID` (your Telegram id; the bot tells you it if you send `/emojipack` before it's set).
 
-Tests: `python tests/test_cerberus.py` (18 checks) and `python tests/test_telegram.py` (11 checks). Neither needs a network connection.
+Animated emoji: `python3 tools/make_emoji.py` redraws `cerberus/assets/emoji/*.webm` (needs Pillow and ffmpeg, only on your machine). With an owner set, the bot builds its custom emoji pack on first start, or on `/emojipack`.
+
+Tests: `python tests/test_cerberus.py` (18 checks) and `python tests/test_telegram.py` (20 checks). Neither needs a network connection.

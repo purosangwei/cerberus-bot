@@ -18,6 +18,8 @@ idna==3.20
 msgpack==1.2.4
 parsimonious==0.10.0
 playwright==1.63.0
+pyee==13.0.1
+greenlet==3.5.6
 pycryptodome==3.24.1
 pydantic==2.14.4
 pydantic_core==2.50.5

@@ -1,12 +1,18 @@
+# Matches the live service (cerberus-bot, Frankfurt, Starter). Native Python runtime; Chromium for the cards is
+# downloaded at build time into the project folder so it survives into the running service.
 services:
-  - type: worker
-    name: cerberus
-    runtime: docker
-    dockerfilePath: ./Dockerfile
+  - type: web
+    name: cerberus-bot
+    runtime: python
+    region: frankfurt
     plan: starter
+    buildCommand: pip install -r requirements.txt && python -m playwright install chromium
+    startCommand: python -m cerberus.main bot
     envVars:
+      - key: PLAYWRIGHT_BROWSERS_PATH
+        value: /opt/render/project/src/.pw
       - key: DATA_DIR
-        value: /var/data
+        value: /opt/render/project/src/data
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: CERB_OWNER_CHAT_ID
@@ -19,5 +25,5 @@ services:
         value: "0"
     disk:
       name: cerberus-data
-      mountPath: /var/data
+      mountPath: /opt/render/project/src/data
       sizeGB: 1
