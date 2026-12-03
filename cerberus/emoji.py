@@ -4,7 +4,8 @@ The pack is created once under the owner's Telegram account (CERB_OWNER_CHAT_ID)
 /emojipack. Its ids are saved on the disk (DATA_DIR/emoji.json). After that, every HTML message the bot sends has
 its plain emoji swapped for the animated ones. Custom emoji in messages need the bot owner to have Telegram
 Premium; if Telegram refuses them, the bot sends the plain version and stops trying until the next restart.
-Button icons need a Fragment username, so buttons keep plain emoji.
+Buttons get the animated emoji as their icon too (icon_custom_emoji_id): Telegram allows that in messages a bot
+sends to private, group and supergroup chats when its owner has Premium. Same fallback: plain if refused.
 """
 import json
 import os
@@ -17,7 +18,9 @@ IDS_PATH = os.path.join(C.DATA_DIR, "emoji.json")
 ORDER = ["shield", "dog", "status", "wallet", "levels", "help", "bell", "mute", "safe", "growl", "bark", "bite", "add", "clock"]
 PLAIN = {"shield": "🛡", "dog": "🐕", "status": "📊", "wallet": "👛", "levels": "🎚", "help": "❔", "bell": "🔔",
          "mute": "🔕", "safe": "🟢", "growl": "🟡", "bark": "🟠", "bite": "🔴", "add": "➕", "clock": "⏱"}
-_state = {"loaded": False, "ids": {}, "on": True}
+_state = {"loaded": False, "ids": {}, "on": True, "kb": True}
+# button labels that start with one of these get that icon (⚙ shares the levels icon)
+BUTTON = dict({v: k for k, v in PLAIN.items()}, **{"⚙": "levels"})
 _lock = threading.Lock()
 
 
@@ -38,6 +41,54 @@ def active():
 
 def disable():
     _state["on"] = False
+
+
+def disable_kb():
+    _state["kb"] = False
+
+
+def swap_kb(kb):
+    """Copy of an inline keyboard where a label's leading emoji becomes the button's animated icon."""
+    if not kb or not _state["kb"] or not active():
+        return kb
+    m = ids()
+    rows = []
+    for row in kb.get("inline_keyboard", []):
+        out = []
+        for b in row:
+            b = dict(b)
+            t = b.get("text", "")
+            head = t[:1]
+            key = BUTTON.get(head)
+            if key and m.get(key) and "icon_custom_emoji_id" not in b:
+                b["icon_custom_emoji_id"] = m[key]
+                b["text"] = t[1:].lstrip("\ufe0f").strip()
+            out.append(b)
+        rows.append(out)
+    return dict(kb, inline_keyboard=rows)
+
+
+def variants(text, kb):
+    """Versions to try in order: animated text and buttons, then plain buttons, then all plain.
+    Each item is (text, kb, text_is_animated, kb_is_animated)."""
+    rt, rk = swap(text), swap_kb(kb)
+    out, seen = [], set()
+    for t, k in ((rt, rk), (rt, kb), (text, kb)):
+        sig = (t, json.dumps(k, sort_keys=True))
+        if sig not in seen:
+            seen.add(sig)
+            out.append((t, k, t != text, k != kb))
+    return out
+
+
+def settle(first, used):
+    """After a send went through with `used`: switch off what Telegram refused in `first`, so later sends skip it."""
+    if first[3] and not used[3]:
+        disable_kb()
+        print("custom emoji button icons refused, plain buttons from now on", flush=True)
+    if first[2] and not used[2]:
+        disable()
+        print("custom emoji refused, plain text from now on", flush=True)
 
 
 def swap(text):
@@ -97,5 +148,5 @@ def ensure_pack(api, owner_id, force=False):
         os.makedirs(C.DATA_DIR, exist_ok=True)
         with open(IDS_PATH, "w") as f:
             json.dump({"pack": name, "ids": m}, f, indent=1)
-        _state.update(loaded=True, ids=m, on=True)
+        _state.update(loaded=True, ids=m, on=True, kb=True)
         return name, m

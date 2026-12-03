@@ -113,17 +113,16 @@ class Bot:
         # everything goes out as HTML so the animated emoji can be swapped in; plain text is escaped first
         if not html:
             text = _html.escape(text)
-        rich = emoji.swap(text)
-        for t in ([rich, text] if rich != text else [text]):
+        tries = emoji.variants(text, kb)
+        for v in tries:
+            t, k = v[0], v[1]
             try:
                 body = {"chat_id": chat, "text": t, "disable_web_page_preview": True, "parse_mode": "HTML"}
-                if kb:
-                    body["reply_markup"] = kb
+                if k:
+                    body["reply_markup"] = k
                 r = _S.post(self.api + "/sendMessage", json=body, timeout=15)
                 if r.ok and r.json().get("ok"):
-                    if t is not rich and rich != text:
-                        emoji.disable()  # Telegram refused the custom emoji; plain from now on
-                        print("custom emoji refused, sending plain from now on", flush=True)
+                    emoji.settle(tries[0], v)
                     return
             except Exception:
                 pass
@@ -152,16 +151,15 @@ class Bot:
 
     def _send_file(self, method, field, chat, path, caption, kb=None, html=False):
         caption = caption[:1000] if html else _html.escape(caption[:1000])
-        rich = emoji.swap(caption)
-        for c in ([rich, caption] if rich != caption else [caption]):
-            data = {"chat_id": str(chat), "caption": c, "parse_mode": "HTML"}
-            if kb:
-                data["reply_markup"] = json.dumps(kb)
+        tries = emoji.variants(caption, kb)
+        for v in tries:
+            data = {"chat_id": str(chat), "caption": v[0], "parse_mode": "HTML"}
+            if v[1]:
+                data["reply_markup"] = json.dumps(v[1])
             with open(path, "rb") as fh:
                 r = _S.post(f"{self.api}/{method}", data=data, files={field: fh}, timeout=60)
             if r.ok and r.json().get("ok"):
-                if c is not rich and rich != caption:
-                    emoji.disable()
+                emoji.settle(tries[0], v)
                 return True
         return False
 
@@ -259,15 +257,14 @@ class Bot:
 
     def edit_photo(self, chat, msg_id, path, caption, kb):
         try:
-            rich = emoji.swap(caption)
-            for c in ([rich, caption] if rich != caption else [caption]):
-                media = {"type": "photo", "media": "attach://p", "caption": c, "parse_mode": "HTML"}
+            tries = emoji.variants(caption, kb)
+            for v in tries:
+                media = {"type": "photo", "media": "attach://p", "caption": v[0], "parse_mode": "HTML"}
                 with open(path, "rb") as fh:
                     r = _S.post(self.api + "/editMessageMedia", data={"chat_id": str(chat), "message_id": str(msg_id),
-                                "media": json.dumps(media), "reply_markup": json.dumps(kb)}, files={"p": fh}, timeout=60)
+                                "media": json.dumps(media), "reply_markup": json.dumps(v[1])}, files={"p": fh}, timeout=60)
                 if r.ok:
-                    if c is not rich and rich != caption:
-                        emoji.disable()
+                    emoji.settle(tries[0], v)
                     return True
             return False
         except Exception:
@@ -403,11 +400,16 @@ class Bot:
                     self.store.remove_watch(chat, data[3:])
                 note = "Removed."
                 text, kb = self.wallets_view(chat)
-                try:
-                    _S.post(self.api + "/editMessageText", json={"chat_id": chat, "message_id": msg_id, "parse_mode": "HTML",
-                            "text": text or "Nothing on guard now.", "reply_markup": kb or MAIN_KB}, timeout=15)
-                except Exception:
-                    pass
+                tries = emoji.variants(text or "Nothing on guard now.", kb or MAIN_KB)
+                for v in tries:
+                    try:
+                        r = _S.post(self.api + "/editMessageText", json={"chat_id": chat, "message_id": msg_id, "parse_mode": "HTML",
+                                    "text": v[0], "reply_markup": v[1]}, timeout=15)
+                        if r.ok and r.json().get("ok"):
+                            emoji.settle(tries[0], v)
+                            break
+                    except Exception:
+                        pass
             elif data.startswith("lv:"):
                 lv = tuple(float(x) for x in data[3:].split(","))
                 with self.lock:
