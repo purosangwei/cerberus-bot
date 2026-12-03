@@ -48,10 +48,10 @@ HELP = """🛡  <b>C E R B E R U S</b>
 <i>Read-only. Cerberus never asks for a key.</i>
 
 <b>▸ Commands</b>
-/status  ·  positions right now
-/list  ·  wallets on guard
-/levels <code>15 8 4</code>  ·  set your alerts
-/unwatch <code>name</code>  ·  stop guarding
+<pre>/status          positions now
+/list            wallets on guard
+/levels 15 8 4   set your alerts
+/unwatch name    stop guarding</pre>
 
 <code>checks every 20s · a warning, not insurance</code>"""
 
