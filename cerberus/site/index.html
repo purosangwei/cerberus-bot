@@ -84,7 +84,7 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
 @keyframes glow { 0%, 100% { transform: scale(.85); opacity: .5; } 50% { transform: scale(1.05); opacity: 1; } }
 
 /* film */
-.film { padding-top: 64px; }
+.film { padding-top: 8px; padding-bottom: 64px; }
 .film figure { position: relative; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--deep); aspect-ratio: 16 / 9; }
 .film video { width: 100%; height: 100%; display: block; object-fit: cover; }
 .sound { position: absolute; right: 16px; bottom: 16px; font: inherit; font-size: 14px; font-weight: 400; color: var(--fg); background: rgba(4,18,26,.6);
@@ -164,15 +164,15 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     </div>
   </section>
 
+  <section class="wrap film" aria-label="Cerberus in 15 seconds">
+    <figure><video id="film" src="/assets/video/launch.mp4" poster="/assets/video/launch.jpg" muted loop playsinline preload="metadata"></video>
+      <button class="sound" id="sound" type="button">Sound on</button></figure>
+  </section>
+
   <section class="wrap heads" aria-label="Alert levels">
     <div class="head g"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline></video></div><strong>Growl</strong><p>15% from liquidation. Getting close.</p></div>
     <div class="head b"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline></video></div><strong>Bark</strong><p>8%. Add margin or cut size.</p></div>
     <div class="head t"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bite.webm" autoplay loop muted playsinline></video></div><strong>Bite</strong><p>4%. Repeats every 10 minutes and ignores mute.</p></div>
-  </section>
-
-  <section class="wrap film" aria-label="Cerberus in 15 seconds">
-    <figure><video id="film" src="/assets/video/launch.mp4" poster="/assets/video/launch.jpg" muted loop playsinline preload="metadata"></video>
-      <button class="sound" id="sound" type="button">Sound on</button></figure>
   </section>
 
   <section class="wrap more">
