@@ -91,7 +91,7 @@ def uk_time():
 
 SITE = os.path.join(os.path.dirname(__file__), "site")
 _TYPES = {".html": "text/html; charset=utf-8", ".woff2": "font/woff2", ".webm": "video/webm", ".png": "image/png",
-          ".jpg": "image/jpeg", ".json": "application/json"}
+          ".jpg": "image/jpeg", ".json": "application/json", ".mp4": "video/mp4"}
 
 
 def _health_server(port, bot=None):
@@ -130,7 +130,28 @@ def _health_server(port, bot=None):
                     full = os.path.join(ASSETS, rel)
                     if ".." not in rel and os.path.isfile(full) and os.path.splitext(full)[1] in _TYPES:
                         with open(full, "rb") as f:
-                            return self._send(200, f.read(), _TYPES[os.path.splitext(full)[1]], "public, max-age=86400")
+                            data = f.read()
+                        ctype = _TYPES[os.path.splitext(full)[1]]
+                        rng = self.headers.get("Range", "")
+                        if rng.startswith("bytes="):  # Safari only plays video served in ranges
+                            a, _, b = rng[6:].split(",")[0].partition("-")
+                            n = len(data)
+                            start = int(a) if a else max(0, n - int(b or 0))
+                            end = min(int(b), n - 1) if a and b else n - 1
+                            if start >= n or start > end:
+                                self.send_response(416); self.send_header("Content-Range", f"bytes */{n}"); self.end_headers(); return
+                            body = data[start:end + 1]
+                            self.send_response(206)
+                            self.send_header("Content-Type", ctype)
+                            self.send_header("Content-Range", f"bytes {start}-{end}/{n}")
+                            self.send_header("Accept-Ranges", "bytes")
+                            self.send_header("Cache-Control", "public, max-age=86400")
+                            self.send_header("Content-Length", str(len(body)))
+                            self.end_headers()
+                            if self.command != "HEAD":
+                                self.wfile.write(body)
+                            return
+                        return self._send(200, data, ctype, "public, max-age=86400")
                 if path == "/health":
                     return self._send(200, b"cerberus ok", "text/plain")
                 return self._send(404, b"not found", "text/plain")
