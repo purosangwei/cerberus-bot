@@ -81,7 +81,7 @@ These also ran against live Hyperliquid:
 
 ## Deploy
 
-It runs on Render as a Python web service (Starter plan, Frankfurt) with a 1 GB disk for its data. The build installs the requirements and downloads Chromium for the cards into the project folder. `render.yaml` describes exactly that service.
+It runs on Render as a Python web service (Starter plan, Frankfurt) with a 1 GB disk for its data. The build installs the requirements and downloads Chromium for the cards into the project folder. `render.yaml` describes exactly that service. Pushes to `main` deploy automatically.
 
 1. In Render choose **New → Blueprint** and pick the repo, or create a Python web service with the build and start commands from `render.yaml`.
 2. Add the 1 GB disk at `/opt/render/project/src/data`.
