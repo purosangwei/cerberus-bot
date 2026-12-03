@@ -36,9 +36,9 @@ def fetch_state(address):
 HELP = """<b>C E R B E R U S</b>
 <i>Liquidation guard for Hyperliquid</i>
 
-<blockquote>🟡  <b>GROWL</b>   ·  15% from liquidation
-🟠  <b>BARK</b>     ·  8%
-🔴  <b>BITE</b>      ·  4%</blockquote>
+<blockquote>🟡  <b>GROWL</b>   ·  {0:g}% from liquidation
+🟠  <b>BARK</b>     ·  {1:g}%
+🔴  <b>BITE</b>      ·  {2:g}%  ·  ignores mute</blockquote>
 
 <b>▸ Start</b>
 /watch <code>0xYourAddress name</code>
@@ -69,7 +69,7 @@ def _b(text, data, style=None):
 MAIN_KB = {"inline_keyboard": [
     [_b("🛡  Guard a wallet", "guard", "success")],
     [_b("📊  Status", "status", "primary"), _b("👛  Wallets", "wallets")],
-    [_b("⚙️  Levels", "levels"), _b("🐕  Heads", "how")]]}
+    [_b("⚙️  Levels", "levels"), _b("❔  Help", "help")]]}
 BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
@@ -172,10 +172,9 @@ class Bot:
                 self.store.put(f"await:{chat}", "watch")
             return self.send_photo(chat, self.panel("guard", cards.guard_panel),
                                    "Paste your Hyperliquid address below 👇\n<code>0xYourAddress name</code>", BACK_KB)
-        if which == "how":
-            return self.send_photo(chat, self.panel("how", cards.how_panel),
-                                   "🟡 <b>Growl</b> · 🟠 <b>Bark</b> · 🔴 <b>Bite</b>\nEach alert comes with <b>Status</b> and <b>Mute 1h</b>. Bites ignore mute.", BACK_KB)
-        if which == "levels":
+        if which == "help":
+            return self.send(chat, HELP.format(*self.levels_of(chat)), BACK_KB, html=True)
+        if which in ("levels", "how"):  # "how" = the old Heads button, still on older menus in chats
             lv = self.levels_of(chat)
             return self.send_photo(chat, self.levels_img(lv), self.levels_caption(lv), self.levels_kb(lv))
         if which == "wallets":
@@ -195,7 +194,7 @@ class Bot:
         return (C.WARN_PCT, C.DANGER_PCT, C.CRITICAL_PCT)
 
     def levels_img(self, lv):
-        return cards.render_cached("levels_" + "_".join(f"{x:g}" for x in lv), cards.levels_panel(*lv), os.path.join(C.DATA_DIR, "img"))
+        return cards.render_cached("levels2_" + "_".join(f"{x:g}" for x in lv), cards.levels_panel(*lv), os.path.join(C.DATA_DIR, "img"))
 
     def levels_caption(self, lv):
         return f"Alerts at <b>{lv[0]:g}%</b> · <b>{lv[1]:g}%</b> · <b>{lv[2]:g}%</b> from liquidation.\nPick a preset, or send <code>/levels 12 6 3</code>"
@@ -273,7 +272,9 @@ class Bot:
             waiting = self.store.get(f"await:{chat}") == "watch"
         if cmd == "/start":
             return self.send_welcome(chat)
-        if cmd in ("/help", "/menu"):
+        if cmd == "/help":
+            return self.screen(chat, "help")
+        if cmd == "/menu":
             return self.screen(chat, "menu")
         if not cmd.startswith("/") and ADDR.match(parts[0]):  # pasted an address
             return self.watch(chat, parts[0], " ".join(parts[1:])[:24])
@@ -333,7 +334,7 @@ class Bot:
         note = ""
         msg_id = (cq.get("message") or {}).get("message_id")
         if chat is not None:
-            if data in ("menu", "guard", "how", "levels", "wallets"):
+            if data in ("menu", "guard", "how", "help", "levels", "wallets"):
                 self.screen(chat, data)
             elif data == "status":
                 with self.lock:

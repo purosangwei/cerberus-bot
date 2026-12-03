@@ -381,29 +381,16 @@ def guard_panel():
 
 
 def levels_panel(warn, danger, critical):
-    col = lambda v, label, c: f"""
+    col = lambda v, label, c, what: f"""
     <div style="flex:1;text-align:center">
       <div style="font-size:92px;font-weight:800;line-height:1;color:{c};font-variant-numeric:tabular-nums">{v:g}%</div>
       <div style="font-size:22px;font-weight:700;letter-spacing:0.2em;color:{COLORS['fg']};margin-top:18px">{label}</div>
+      <div style="font-size:19px;line-height:1.35;color:{COLORS['muted']};margin-top:10px">{what}</div>
     </div>"""
     inner = (f"<div style='font-size:17px;letter-spacing:0.2em;color:{COLORS['faint']};font-weight:600'>YOUR ALERTS</div>"
-             f"<div style='flex:1;display:flex;align-items:center'>{col(warn, 'GROWL', COLORS['growl'])}{col(danger, 'BARK', COLORS['bark'])}{col(critical, 'BITE', COLORS['bite'])}</div>"
+             f"<div style='flex:1;display:flex;align-items:center'><div style='display:flex;align-items:flex-start;width:100%'>{col(warn, 'GROWL', COLORS['growl'], 'Getting close')}{col(danger, 'BARK', COLORS['bark'], 'Add margin<br>or cut size')}{col(critical, 'BITE', COLORS['bite'], 'Last warning<br>every 10m')}</div></div>"
              f"<div style='font-size:21px;color:{COLORS['muted']};text-align:center;border-top:1px solid {COLORS['line']};padding-top:22px'>distance from your liquidation price</div>")
     return _panel_doc("Levels", COLORS["growl"], "Pick how early the heads wake up.", inner)
-
-
-def how_panel():
-    row = lambda c, w, s: f"""
-    <div style="display:flex;gap:24px;align-items:center;padding:30px 0;border-top:1px solid {COLORS['line']}">
-      <div style="width:18px;height:18px;border-radius:50%;background:{c};box-shadow:0 0 18px {c}"></div>
-      <div style="font-size:30px;font-weight:800;width:124px;color:{c}">{w}</div>
-      <div style="font-size:23px;color:{COLORS['muted']}">{s}</div>
-    </div>"""
-    inner = (f"<div style='font-size:17px;letter-spacing:0.2em;color:{COLORS['faint']};font-weight:600;margin-bottom:14px'>THREE HEADS</div>"
-             + row(COLORS["growl"], "GROWL", "Getting close. Keep an eye on it.")
-             + row(COLORS["bark"], "BARK", "Act now: add margin or cut size.")
-             + row(COLORS["bite"], "BITE", "Last warning. Repeats every 10m."))
-    return _panel_doc("Heads", COLORS["bark"], "One alert per level. No spam.", inner)
 
 
 def render_cached(name, html_doc, cache_dir):
