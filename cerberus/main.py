@@ -18,6 +18,7 @@ import requests
 from . import config as C
 from . import cards
 from .monitor import check, short, status_text
+from . import tgformat
 from .risk import assess
 from .protect import Protector
 from .store import Store
@@ -128,7 +129,7 @@ class Bot:
             r = _S.post(f"{self.api}/{method}", data=data, files={field: fh}, timeout=60)
         return r.ok and r.json().get("ok")
 
-    def send_card(self, chat, html_doc, caption, kb=None, tag=None):
+    def send_card(self, chat, html_doc, caption, kb=None, tag=None, html=False):
         """Render a card on the film's stage and send it as a photo; fall back to plain text if rendering fails."""
         try:
             with tempfile.TemporaryDirectory() as d:
@@ -137,11 +138,11 @@ class Bot:
                     cards.render_staged(html_doc, path, *tag, scale=1.5)
                 else:
                     cards.render(html_doc, path, scale=1.5)
-                if self._send_file("sendPhoto", "photo", chat, path, caption, kb):
+                if self._send_file("sendPhoto", "photo", chat, path, caption, kb, html=html):
                     return
         except Exception:
             traceback.print_exc()
-        self.send(chat, caption, kb)
+        self.send(chat, caption, kb, html=html)
 
     def send_welcome(self, chat):
         path = os.path.join(ASSETS, "welcome.mp4")
@@ -251,11 +252,11 @@ class Bot:
         except Exception:
             return self.send(chat, name + ": couldn't reach Hyperliquid just now.")
         a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
-        text = status_text(state, w, w["address"])
         if not a["positions"]:
-            return self.send(chat, text, ALERT_KB)
-        self.send_card(chat, cards.status_card(a["account"], a["positions"], name, uk_time()), text, ALERT_KB,
-                       cards.status_tag(a["account"], a["positions"]))
+            return self.send(chat, status_text(state, w, w["address"]), ALERT_KB)
+        self.send_card(chat, cards.status_card(a["account"], a["positions"], name, uk_time()),
+                       tgformat.status_caption(a["account"], a["positions"], name), ALERT_KB,
+                       cards.status_tag(a["account"], a["positions"]), html=True)
 
     def muted(self, chat):
         with self.lock:

@@ -126,18 +126,17 @@ def status_card(account, positions, wallet, when):
     worst = max([account["level"]] + [p["level"] for p in positions], key=order.index)
     word, color = LEVEL[worst]
     rows = ""
-    for p in positions[:5]:
+    shown = positions[:3]
+    for p in shown:
         w, c = LEVEL[p["level"]]
-        d = "–" if p["dist_pct"] is None else ("far" if p["dist_pct"] > 100 else f"{p['dist_pct']:.1f}%")
-        fill = 100 if p["dist_pct"] is None else max(2, min(100, p["dist_pct"] / 20 * 100))
+        d = "no liq" if p["dist_pct"] is None else ("far" if p["dist_pct"] > 100 else f"{p['dist_pct']:.1f}%")
         rows += f"""
-    <div style="display:grid;grid-template-columns:150px 230px 1fr 140px;align-items:center;gap:24px;padding:13px 0;border-top:1px solid {COLORS['line']}">
-      <div style="font:800 32px 'Inter Display','Inter'">{_e(p['coin'])}</div>
-      <div style="font:600 20px 'Inter';color:{COLORS['muted']};letter-spacing:0.04em">{_e(p['side']).upper()} · {_e(p.get('lev') or '')}x</div>
-      <div style="height:10px;border-radius:999px;background:rgba(214,255,232,0.08);position:relative"><div class="mfill" data-w="{fill:.0f}" data-d="{len(rows)}" style="position:absolute;inset:0 auto 0 0;width:{fill:.0f}%;border-radius:999px;background:{c}"></div></div>
-      <div class="num" style="text-align:right;font:700 28px 'Inter Display','Inter';color:{c}">{d}</div>
+    <div style="display:flex;align-items:baseline;gap:22px;padding:20px 0;border-top:1px solid {COLORS['line']}">
+      <div style="font:800 44px 'Inter Display','Inter'">{_e(p['coin'])}</div>
+      <div style="font:600 24px 'Inter';color:{COLORS['muted']};letter-spacing:0.04em;flex:1">{_e(p['side']).upper()} · {_e(p.get('lev') or '')}x</div>
+      <div class="num" style="font:800 44px 'Inter Display','Inter';color:{c}">{d}</div>
     </div>"""
-    more = f"<div class='label' style='margin-top:10px'>+{len(positions) - 5} more</div>" if len(positions) > 5 else ""
+    more = f"<div class='label' style='margin-top:12px;font-size:20px'>+{len(positions) - len(shown)} more</div>" if len(positions) > len(shown) else ""
     body = f"""
 <div class="card">
   <div class="top">
@@ -299,8 +298,8 @@ def tag_for(level, dist_pct=None, sub=None):
 
 
 def _stage_doc(card_png_b64, word, color, sub):
-    cw, ch = 760, round(760 * 9 / 16)
-    cx, cy = 820, 372
+    cw, ch = 810, round(810 * 9 / 16)
+    cx, cy = 820, 365
     body = f"""
 <div style="position:relative;width:{W}px;height:{H}px;overflow:hidden;
   background:radial-gradient(110% 85% at 66% 18%, rgba(20,64,77,0.95) 0%, rgba(10,37,48,0.9) 45%, #05141a 100%)">

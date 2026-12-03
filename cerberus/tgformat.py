@@ -53,3 +53,35 @@ def status(account, positions, wallet):
 
 def watching(account, positions, wallet):
     return "🐕 <b>Guarding</b> " + _e(wallet) + "\n\n" + status(account, positions, wallet).split("\n", 1)[1]
+
+
+def _money(v):
+    v = v or 0
+    if v >= 1e6:
+        return f"${v / 1e6:,.2f}M"
+    if v >= 1e4:
+        return f"${v / 1e3:,.0f}k"
+    return f"${v:,.0f}"
+
+
+def status_caption(account, positions, wallet, max_lines=6):
+    """Short photo caption: the card shows the numbers, so the text only names what needs you."""
+    order = ["safe", "warn", "danger", "critical"]
+    risky = [p for p in positions if p["level"] != "safe"]
+    worst = max([account["level"]] + [p["level"] for p in positions], key=order.index)
+    n = len(positions)
+    if risky:
+        head = f"{DOT[worst]} <b>{_e(wallet)}</b> · {len(risky)} need{'s' if len(risky) == 1 else ''} attention"
+    elif account["level"] != "safe":
+        head = f"{DOT[worst]} <b>{_e(wallet)}</b> · account margin high"
+    else:
+        head = f"{DOT['safe']} <b>{_e(wallet)}</b> · all clear"
+    lines = [head, f"{_money(account['value'])} · margin {account['ratio_pct'] or 0:.0f}% · {n} position{'s' if n != 1 else ''}"]
+    if risky:
+        lines.append("")
+        for p in risky[:max_lines]:
+            lev = f" {_e(p['lev'])}x" if p.get("lev") else ""
+            lines.append(f"{DOT[p['level']]} {_e(p['coin'])} {_e(p['side'])}{lev} · <b>{_dist(p['dist_pct'])}</b> to liq")
+        if len(risky) > max_lines:
+            lines.append(f"+{len(risky) - max_lines} more at risk")
+    return "\n".join(lines)
