@@ -187,7 +187,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Cerberus is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "Elysium"); }
-      const ul = $("rows"), recent = (s.recent || []).slice(0, 9);
+      const ul = $("rows"), recent = (s.recent || []).slice().sort((x, y) => y.t - x.t).slice(0, 6);
       if (recent.length) {
         ul.innerHTML = "";
         for (const e of recent) {
