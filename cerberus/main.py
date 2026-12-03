@@ -21,6 +21,7 @@ from . import cards
 from .monitor import check, short, status_text
 from . import tgformat
 from . import emoji
+from .liqfeed import Feed
 from .risk import assess
 from .protect import Protector
 from .store import Store
@@ -88,18 +89,58 @@ def uk_time():
     return datetime.now(ZoneInfo("Europe/London")).strftime("%H:%M UK")
 
 
-def _health_server(port):
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+SITE = os.path.join(os.path.dirname(__file__), "site")
+_TYPES = {".html": "text/html; charset=utf-8", ".woff2": "font/woff2", ".webm": "video/webm", ".png": "image/png",
+          ".jpg": "image/jpeg", ".json": "application/json"}
+
+
+def _health_server(port, bot=None):
+    """Health checks, plus the landing page (/), live stats (/api/stats) and its assets."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class H(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
+        def _send(self, code, body, ctype, cache="no-store"):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", cache)
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(b"cerberus ok")
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def do_HEAD(self):
+            self.do_GET()
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0]
+            try:
+                if path in ("/", "/index.html"):
+                    with open(os.path.join(SITE, "index.html"), "rb") as f:
+                        return self._send(200, f.read(), _TYPES[".html"], "public, max-age=60")
+                if path == "/api/stats":
+                    st = bot.feed.snapshot() if bot else {}
+                    st.update(bot=(bot.username if bot else ""), ca=C.SITE_CA, chain=C.SITE_CHAIN)
+                    for e in st.get("recent", []):
+                        e.pop("user", None)  # no wallet addresses on the public page
+                    if st.get("biggest"):
+                        st["biggest"] = {k: v for k, v in st["biggest"].items() if k != "user"}
+                    return self._send(200, json.dumps(st).encode(), _TYPES[".json"])
+                if path.startswith("/assets/"):
+                    rel = os.path.normpath(path[len("/assets/"):]).lstrip("/")
+                    full = os.path.join(ASSETS, rel)
+                    if ".." not in rel and os.path.isfile(full) and os.path.splitext(full)[1] in _TYPES:
+                        with open(full, "rb") as f:
+                            return self._send(200, f.read(), _TYPES[os.path.splitext(full)[1]], "public, max-age=86400")
+                if path == "/health":
+                    return self._send(200, b"cerberus ok", "text/plain")
+                return self._send(404, b"not found", "text/plain")
+            except Exception:
+                traceback.print_exc()
+                return self._send(500, b"error", "text/plain")
 
         def log_message(self, *a):
             pass
-    HTTPServer(("0.0.0.0", port), H).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
 
 
 class Bot:
@@ -108,12 +149,15 @@ class Bot:
         self.lock = threading.Lock()
         self.protector = Protector(self.store)
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
+        self.post_queue, self.post_lock = [], threading.Lock()
+        self.username = ""
+        self.feed = Feed(self.store, on_liq=self.on_liq, on_storm=self.on_storm, store_lock=self.lock)
 
-    def send(self, chat, text, kb=None, html=False):
+    def send(self, chat, text, kb=None, html=False, fancy=True):
         # everything goes out as HTML so the animated emoji can be swapped in; plain text is escaped first
         if not html:
             text = _html.escape(text)
-        tries = emoji.variants(text, kb)
+        tries = emoji.variants(text, kb, fancy)
         for v in tries:
             t, k = v[0], v[1]
             try:
@@ -149,9 +193,9 @@ class Bot:
             if chat:
                 self.send(chat, f"Couldn't build the emoji pack: {e}"[:300])
 
-    def _send_file(self, method, field, chat, path, caption, kb=None, html=False):
+    def _send_file(self, method, field, chat, path, caption, kb=None, html=False, fancy=True):
         caption = caption[:1000] if html else _html.escape(caption[:1000])
-        tries = emoji.variants(caption, kb)
+        tries = emoji.variants(caption, kb, fancy)
         for v in tries:
             data = {"chat_id": str(chat), "caption": v[0], "parse_mode": "HTML"}
             if v[1]:
@@ -456,11 +500,56 @@ class Bot:
             else:
                 self.send(chat, text)
 
+    # ---------------------------------------------------------------- live liquidation feed
+    def on_liq(self, ev):
+        if ev["usd"] >= C.FEED_POST_MIN_USD * (0.6 if self.feed.storm() else 1):
+            with self.post_lock:
+                self.post_queue.append(ev)
+
+    def on_storm(self, why):
+        print("storm mode on:", why, flush=True)
+        if C.FEED_CHAT:
+            self.send(C.FEED_CHAT, f"⛈  <b>Storm mode on</b> · {html.escape(why)}\nCerberus is checking every {C.STORM_POLL_SEC:g}s "
+                                   f"and warning earlier.", self.feed_kb(), html=True, fancy=False)
+
+    def feed_kb(self):
+        u = self.username or "CerberusGaurdBot"
+        return {"inline_keyboard": [[{"text": "🛡  Guard your wallet", "url": f"https://t.me/{u}?start=feed"}]]}
+
+    def poster_loop(self):
+        while True:
+            time.sleep(C.FEED_POST_GAP_SEC)
+            if not C.FEED_CHAT:
+                continue
+            with self.post_lock:
+                cut = time.time() * 1000 - 5 * 60 * 1000
+                self.post_queue = [e for e in self.post_queue if e["t"] >= cut]
+                if not self.post_queue:
+                    continue
+                ev = max(self.post_queue, key=lambda e: e["usd"])
+                self.post_queue.remove(ev)
+            try:
+                st = self.feed.snapshot()
+                cap = tgformat.liq_caption(ev, st)
+                with tempfile.TemporaryDirectory() as d:
+                    path = os.path.join(d, "liq.png")
+                    try:
+                        cards.render_staged(cards.liq_card(ev, st, uk_time()), path, *cards.liq_tag(ev), scale=1.5)
+                        ok = self._send_file("sendPhoto", "photo", C.FEED_CHAT, path, cap, self.feed_kb(), html=True, fancy=False)
+                    except Exception:
+                        traceback.print_exc()
+                        ok = False
+                if not ok:
+                    self.send(C.FEED_CHAT, cap, self.feed_kb(), html=True, fancy=False)
+            except Exception:
+                traceback.print_exc()
+
     def monitor_loop(self):
         while True:
+            storm = self.feed.storm()
             try:
                 with self.lock:
-                    msgs, crit = check(self.store, fetch_state)
+                    msgs, crit = check(self.store, fetch_state, factor=C.STORM_FACTOR if storm else 1.0)
                 self.deliver(msgs)
                 for addr, pos in crit:
                     with self.lock:
@@ -473,17 +562,23 @@ class Bot:
                         self.send(C.OWNER_CHAT_ID, note)
             except Exception:
                 traceback.print_exc()
-            time.sleep(C.POLL_SEC)
+            time.sleep(C.STORM_POLL_SEC if storm else C.POLL_SEC)
 
     def run(self):
         if not C.TELEGRAM_BOT_TOKEN:
             sys.exit("Set TELEGRAM_BOT_TOKEN first (create a bot with @BotFather).")
         self.setup_profile()
+        try:
+            self.username = (self.tg("getMe", {}).get("result") or {}).get("username", "")
+        except Exception:
+            pass
+        threading.Thread(target=self.feed.run, daemon=True).start()
+        threading.Thread(target=self.poster_loop, daemon=True).start()
         threading.Thread(target=self.monitor_loop, daemon=True).start()
         if C.OWNER_CHAT_ID and not emoji.ids():  # first start with an owner set: make the animated emoji pack
             threading.Thread(target=self.build_emoji, daemon=True).start()
         if os.environ.get("PORT"):  # hosted as a web service: answer health checks
-            threading.Thread(target=_health_server, args=(int(os.environ["PORT"]),), daemon=True).start()
+            threading.Thread(target=_health_server, args=(int(os.environ["PORT"]), self), daemon=True).start()
         offset = int(self.store.get("tg_offset", 0) or 0)
         print("Cerberus running on", C.NETWORK, flush=True)
         while True:

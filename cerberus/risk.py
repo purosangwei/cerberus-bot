@@ -96,5 +96,42 @@ def describe(pos):
     else:
         d = f"{pos['dist_pct']:.1f}% from liquidation"
     lev = f" {pos['lev']}x" if pos.get("lev") else ""
-    return (f"{ICON[pos['level']]} {pos['coin']} {pos['side']}{lev} {pos['margin_type']}: "
-            f"mark {fmt_px(pos['mark'])}, liq {fmt_px(pos['liq'])} ({d}), PnL {pos['pnl']:+,.0f}")
+    out = (f"{ICON[pos['level']]} {pos['coin']} {pos['side']}{lev} {pos['margin_type']}: "
+           f"mark {fmt_px(pos['mark'])}, liq {fmt_px(pos['liq'])} ({d}), PnL {pos['pnl']:+,.0f}")
+    if pos.get("eta"):
+        out += f"\n⏱ Closing {pos['eta']['speed']:.1f}%/min · liquidation in {fmt_eta(pos['eta']['eta_min'])}"
+    if pos.get("fix"):
+        f = pos["fix"]
+        out += f"\n🩹 Add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
+    return out
+
+
+def fix_for(pos, target):
+    """What gets a position back to `target`% from liquidation. Approximate: treats the position's distance as
+    (equity above maintenance) / notional, which is exact for one isolated position and close for cross."""
+    d, value = pos.get("dist_pct"), pos.get("value") or 0
+    if d is None or d >= target or value <= 0:
+        return None
+    return {"add_usd": (target - d) / 100 * value, "cut_pct": (target - d) / target * 100, "target": target}
+
+
+def eta_for(history, now, dist, min_speed):
+    """history: [(t, dist_pct)] for one position, oldest first. Returns {'speed': %/min, 'eta_min': m} or None."""
+    if dist is None:
+        return None
+    old = [(t, d) for t, d in history if 45 <= now - t <= 300 and d is not None]
+    if not old:
+        return None
+    t0, d0 = old[0]
+    speed = (d0 - dist) / ((now - t0) / 60)
+    if speed < min_speed:
+        return None
+    return {"speed": speed, "eta_min": dist / speed}
+
+
+def fmt_eta(m):
+    if m < 1:
+        return "under 1 min"
+    if m < 90:
+        return f"~{m:.0f} min"
+    return f"~{m / 60:.1f} h"

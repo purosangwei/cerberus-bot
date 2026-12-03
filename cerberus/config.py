@@ -37,3 +37,22 @@ SLIPPAGE = _f("SLIPPAGE", 0.03)
 # optional builder code (fee on trims; the account must approve it on Hyperliquid first)
 BUILDER = os.environ.get("CERB_BUILDER", "")
 BUILDER_FEE = int(_f("CERB_BUILDER_FEE", 0))             # tenths of a basis point, e.g. 10 = 0.01%
+
+# ---- live liquidation feed + storm mode ----
+FEED_CHAT = os.environ.get("CERB_FEED_CHAT", "")          # channel/group id or @username to post liquidations to
+FEED_POST_MIN_USD = _f("FEED_POST_MIN_USD", 250_000)       # post liquidations at least this big
+FEED_POST_GAP_SEC = _f("FEED_POST_GAP_SEC", 20)            # at most one post every N seconds (biggest waiting goes first)
+FEED_CHECK_MIN_USD = _f("FEED_CHECK_MIN_USD", 50_000)      # taker orders at least this big get checked
+FEED_CHECKS_PER_MIN = int(_f("FEED_CHECKS_PER_MIN", 30))   # Hyperliquid info calls per minute for the feed
+FEED_COINS = int(_f("FEED_COINS", 30))                     # busiest markets to watch
+STORM_BTC_5M = _f("STORM_BTC_5M", 1.2)                     # % move that turns storm mode on
+STORM_BTC_15M = _f("STORM_BTC_15M", 2.5)
+STORM_ETH_5M = _f("STORM_ETH_5M", 1.8)
+STORM_ETH_15M = _f("STORM_ETH_15M", 3.5)
+STORM_LIQ_10M_USD = _f("STORM_LIQ_10M_USD", 5_000_000)     # or this much liquidated in 10 min
+STORM_HOLD_MIN = _f("STORM_HOLD_MIN", 30)                  # stays on this long after the last trigger
+STORM_FACTOR = _f("STORM_FACTOR", 1.5)                     # alert levels x this in a storm (alerts come earlier)
+STORM_POLL_SEC = _f("STORM_POLL_SEC", 5)                   # check wallets this often in a storm
+ETA_MIN_SPEED = _f("ETA_MIN_SPEED", 0.05)                  # %/min closing speed before we show an ETA
+SITE_CA = os.environ.get("CERB_CA", "")                    # contract address shown on the site, once launched
+SITE_CHAIN = os.environ.get("CERB_CHAIN", "Elysium")

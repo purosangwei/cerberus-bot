@@ -68,9 +68,12 @@ def swap_kb(kb):
     return dict(kb, inline_keyboard=rows)
 
 
-def variants(text, kb):
+def variants(text, kb, fancy=True):
     """Versions to try in order: animated text and buttons, then plain buttons, then all plain.
-    Each item is (text, kb, text_is_animated, kb_is_animated)."""
+    Each item is (text, kb, text_is_animated, kb_is_animated). fancy=False: plain only (channels, where
+    Telegram doesn't allow a bot's custom emoji; trying there would wrongly switch them off everywhere)."""
+    if not fancy:
+        return [(text, kb, False, False)]
     rt, rk = swap(text), swap_kb(kb)
     out, seen = [], set()
     for t, k in ((rt, rk), (rt, kb), (text, kb)):

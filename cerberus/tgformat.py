@@ -85,3 +85,24 @@ def status_caption(account, positions, wallet, max_lines=6):
         if len(risky) > max_lines:
             lines.append(f"+{len(risky) - max_lines} more at risk")
     return "\n".join(lines)
+
+
+def usd_short(v):
+    v = v or 0
+    if v >= 1e9:
+        return f"${v / 1e9:,.2f}B"
+    if v >= 1e6:
+        return f"${v / 1e6:,.1f}M"
+    if v >= 1e3:
+        return f"${v / 1e3:,.0f}k"
+    return f"${v:,.0f}"
+
+
+def liq_caption(ev, st):
+    """Channel post for one liquidation."""
+    dot = "🔴" if ev["side"] == "long" else "🟢"
+    lines = [f"{dot} <b>{usd_short(ev['usd'])} {_e(ev['coin'])} {ev['side']}</b> liquidated at {_px(ev['px'])}",
+             f"<i>Caught today: {st.get('count', 0)} · {usd_short(st.get('usd'))}</i>"]
+    if st.get("storm"):
+        lines.insert(0, "⛈  <b>STORM</b>")
+    return "\n".join(lines)

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cerberus · Liquidation guard for Hyperliquid</title>
+<meta name="description" content="Telegram alerts before Hyperliquid liquidates you. Live liquidation tape, time-to-liquidation and the fix, in one tap.">
+<meta property="og:title" content="Cerberus · Don't wake up liquidated">
+<meta property="og:description" content="Telegram alerts before Hyperliquid liquidates you.">
+<link rel="icon" href="/assets/profile.png">
+<style>
+@font-face { font-family: Oxanium; src: url(/assets/Oxanium.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --abyss: #04121a; --deep: #0a2530; --tide: #14404d; --line: rgba(151,252,228,.12);
+  --fg: #eaf8f6; --muted: #93bcc2; --faint: #5f8e96;
+  --mint: #97fce4; --growl: #f5c84b; --bark: #ff8a3d; --bite: #ff4d5e;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--abyss); }
+body {
+  font-family: Oxanium, ui-sans-serif, system-ui, sans-serif; color: var(--fg); min-height: 100vh;
+  background: radial-gradient(90% 60% at 72% 0%, rgba(20,64,77,.85), rgba(10,37,48,.55) 45%, transparent 75%), var(--abyss);
+  -webkit-font-smoothing: antialiased; line-height: 1.5;
+}
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+/* storm banner */
+.storm { display: none; background: color-mix(in srgb, var(--bite) 16%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--bite) 40%, transparent); }
+.storm.on { display: block; }
+.storm p { padding: 10px 0; font-weight: 600; letter-spacing: .02em; color: #ffd6da; }
+
+header .wrap { display: flex; align-items: center; justify-content: space-between; padding-top: 26px; padding-bottom: 26px; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .32em; font-size: 15px; text-decoration: none; }
+.mark { width: 30px; height: 30px; }
+.mark .h { transition: opacity .4s; }
+.tg { font-weight: 600; font-size: 15px; text-decoration: none; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; }
+.tg:hover { border-color: var(--mint); }
+
+/* hero: words left, live tape right */
+.hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: start; padding-top: 48px; padding-bottom: 72px; }
+h1 { font-size: clamp(44px, 6.4vw, 82px); line-height: .98; font-weight: 800; letter-spacing: -.025em; }
+.lede { font-size: 20px; color: var(--muted); max-width: 30ch; margin-top: 22px; }
+.cta { display: inline-flex; align-items: center; gap: 12px; margin-top: 34px; padding: 16px 26px; border-radius: 14px;
+  background: var(--mint); color: var(--abyss); font-weight: 700; font-size: 18px; text-decoration: none;
+  box-shadow: 0 0 0 0 rgba(151,252,228,.5); transition: box-shadow .3s, transform .15s; }
+.cta:hover { box-shadow: 0 0 34px 2px rgba(151,252,228,.35); }
+.cta:active { transform: translateY(1px); }
+.today { margin-top: 38px; display: flex; gap: 40px; }
+.today b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.today span { color: var(--faint); font-size: 14px; }
+
+.tape { border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(180deg, rgba(20,64,77,.35), rgba(10,37,48,.15));
+  padding: 8px 0; min-height: 440px; overflow: hidden; position: relative; }
+.tape h2 { font-size: 14px; font-weight: 600; color: var(--muted); padding: 14px 22px 10px; display: flex; align-items: center; gap: 10px; }
+.live { width: 8px; height: 8px; border-radius: 50%; background: var(--bite); box-shadow: 0 0 0 0 rgba(255,77,94,.6); animation: pulse 1.6s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(255,77,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,94,0); } }
+.rows { list-style: none; }
+.rows li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 13px 22px; border-top: 1px solid var(--line); }
+.rows li.new { animation: drop .6s cubic-bezier(.2,.8,.2,1); }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px); background: rgba(151,252,228,.08); } to { opacity: 1; transform: none; } }
+.amt { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.long .amt { color: var(--bite); } .short .amt { color: var(--mint); }
+.coin { font-size: 15px; color: var(--fg); font-weight: 600; align-self: center; }
+.meta { grid-column: 1 / -1; font-size: 13px; color: var(--faint); }
+.empty { padding: 26px 22px 30px; color: var(--faint); max-width: 34ch; }
+.tape:has(.empty) { min-height: 0; }
+
+/* three heads */
+.heads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.head { padding: 34px 28px 34px 0; }
+.head video { width: 44px; height: 44px; display: block; }
+.head strong { display: block; font-size: 30px; font-weight: 800; margin-top: 14px; }
+.head p { color: var(--muted); margin-top: 4px; }
+.g strong { color: var(--growl); } .b strong { color: var(--bark); } .t strong { color: var(--bite); }
+
+.more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; padding-top: 64px; padding-bottom: 64px; }
+.more h3 { font-size: 20px; font-weight: 700; }
+.more p { color: var(--muted); margin-top: 8px; max-width: 34ch; }
+
+.token { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; padding-top: 30px; padding-bottom: 64px; }
+.token[hidden], .today[hidden] { display: none; }
+.token h3 { font-size: 30px; font-weight: 800; }
+.ca { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 16px; max-width: 100%; }
+.ca code { font-family: inherit; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+.ca button { font: inherit; font-size: 14px; font-weight: 600; background: rgba(151,252,228,.1); color: var(--mint); border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+footer { border-top: 1px solid var(--line); }
+footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); font-size: 14px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 24px; }
+  .tape { min-height: 0; }
+  .heads, .more { grid-template-columns: 1fr; }
+  .head { padding: 24px 0; border-top: 1px solid var(--line); }
+  .more { gap: 28px; padding-top: 44px; padding-bottom: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="storm" id="storm" role="status"><div class="wrap"><p id="stormText">⛈ Storm mode</p></div></div>
+
+<header><div class="wrap">
+  <a class="brand" href="/" aria-label="Cerberus home">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M20 3 L34 8.5 L33 22 L20 37 L7 22 L6 8.5 Z" fill="none" stroke="#97fce4" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle class="h" cx="15" cy="19" r="2.6" fill="#f5c84b"/><circle class="h" cx="20" cy="19" r="2.6" fill="#ff8a3d"/><circle class="h" cx="25" cy="19" r="2.6" fill="#ff4d5e"/>
+    </svg>
+    CERBERUS
+  </a>
+  <a class="tg bot-link" href="https://t.me/CerberusGaurdBot">Open in Telegram</a>
+</div></header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1>Don't wake up liquidated.</h1>
+      <p class="lede">Cerberus watches your Hyperliquid positions and warns you on Telegram before they're gone, with the fix in the same message.</p>
+      <a class="cta bot-link" href="https://t.me/CerberusGaurdBot">Guard my wallet</a>
+      <div class="today" id="today" aria-live="polite" hidden>
+        <div><b id="usd">$0</b><span>liquidated on Hyperliquid today, caught by Cerberus</span></div>
+        <div><b id="count">0</b><span>positions</span></div>
+      </div>
+    </div>
+    <div class="tape" aria-label="Live liquidations on Hyperliquid">
+      <h2><i class="live" aria-hidden="true"></i>Live liquidations</h2>
+      <ul class="rows" id="rows"><li class="empty">Watching every big order on Hyperliquid. Liquidations show up here the moment they happen.</li></ul>
+    </div>
+  </section>
+
+  <section class="wrap heads" aria-label="Alert levels">
+    <div class="head g"><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline aria-hidden="true"></video><strong>Growl</strong><p>15% from liquidation. Getting close.</p></div>
+    <div class="head b"><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline aria-hidden="true"></video><strong>Bark</strong><p>8%. Add margin or cut size.</p></div>
+    <div class="head t"><video src="/assets/emoji/bite.webm" autoplay loop muted playsinline aria-hidden="true"></video><strong>Bite</strong><p>4%. Repeats every 10 minutes and ignores mute.</p></div>
+  </section>
+
+  <section class="wrap more">
+    <div><h3>How long you've got</h3><p>When price is closing in, alerts show the speed and the time left: closing 1.2% a minute, liquidation in about 6 minutes.</p></div>
+    <div><h3>The fix, worked out</h3><p>Every alert says how much margin to add, or how much to cut, to get back to safety. No maths at 3am.</p></div>
+    <div><h3>Storm mode</h3><p>When the market moves hard, Cerberus checks every 5 seconds and warns you earlier, by itself.</p></div>
+  </section>
+
+  <section class="wrap token" id="token" hidden>
+    <h3>$CERBERUS</h3>
+    <div class="ca"><code id="ca"></code><button type="button" id="copy">Copy</button></div>
+    <span id="chain" style="color:var(--faint)"></span>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span>No keys, no sign-up. Read-only: Cerberus never asks for a private key.</span>
+  <span>A warning, not insurance.</span>
+</div></footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const usd = (v) => { v = v || 0; return v >= 1e9 ? "$" + (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + Math.round(v); };
+  const px = (v) => v >= 1000 ? v.toLocaleString("en-GB", { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(2) : v.toPrecision(4);
+  const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago"; };
+  let shown = new Set(), first = true, shownUsd = 0;
+
+  // the shield's three heads wake one after another, once, then idle
+  const heads = document.querySelectorAll(".mark .h");
+  heads.forEach((h, i) => { h.style.opacity = .25; setTimeout(() => h.style.opacity = 1, 400 + i * 350); });
+
+  function countTo(el, from, to) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || from === to) { el.textContent = usd(to); return; }
+    const t0 = performance.now(), d = 900;
+    const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = usd(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  async function tick() {
+    try {
+      const s = await (await fetch("/api/stats", { cache: "no-store" })).json();
+      if (s.bot) document.querySelectorAll(".bot-link").forEach(a => a.href = "https://t.me/" + s.bot + "?start=site");
+      $("today").hidden = !(s.count > 0);
+      countTo($("usd"), shownUsd, s.usd || 0); shownUsd = s.usd || 0;
+      $("count").textContent = (s.count || 0).toLocaleString("en-GB");
+      $("storm").classList.toggle("on", !!s.storm);
+      if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Cerberus is checking every 5 seconds.";
+      if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "Elysium"); }
+      const ul = $("rows"), recent = (s.recent || []).slice(0, 9);
+      if (recent.length) {
+        ul.innerHTML = "";
+        for (const e of recent) {
+          const key = e.t + e.coin + e.usd, li = document.createElement("li");
+          li.className = e.side + (!first && !shown.has(key) ? " new" : "");
+          li.innerHTML = `<span class="amt">${usd(e.usd)}</span><span class="coin">${e.coin} ${e.side}</span><span class="meta">at ${px(e.px)} · ${ago(e.t)}</span>`;
+          ul.appendChild(li); shown.add(key);
+        }
+      }
+      first = false;
+    } catch (e) { /* keep the last good view */ }
+  }
+  tick(); setInterval(tick, 5000);
+
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("ca").textContent); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1500); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

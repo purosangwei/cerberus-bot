@@ -89,4 +89,11 @@ It runs on Render as a Python web service (Starter plan, Frankfurt) with a 1 GB 
 
 Animated emoji: `python3 tools/make_emoji.py` redraws `cerberus/assets/emoji/*.webm` (needs Pillow and ffmpeg, only on your machine). With an owner set, the bot builds its custom emoji pack on first start, or on `/emojipack`.
 
-Tests: `python tests/test_cerberus.py` (18 checks) and `python tests/test_telegram.py` (20 checks). Neither needs a network connection.
+## Live liquidation feed, storm mode, website
+
+- **Feed:** Hyperliquid has no public market-wide liquidation feed, so Cerberus builds one: it streams the trade tape for the 30 busiest markets, groups fills by the taker, and checks big orders against that trader's fills, which carry a `liquidation` field. Biggest first, rate-limited (`FEED_CHECKS_PER_MIN`). Liquidations of `FEED_POST_MIN_USD` or more are posted as cards to `CERB_FEED_CHAT` (a channel the bot is admin of).
+- **Storm mode:** BTC or ETH moving fast (`STORM_*`), or $5M+ caught in 10 minutes, turns it on for 30 minutes: alert levels x1.5 (earlier warnings) and wallet checks every 5 s.
+- **Alerts** now carry the closing speed and time to liquidation, and the fix: margin to add, or % to cut, to get one level safer.
+- **Website:** the bot's web server serves the landing page at `/` with live stats from `/api/stats` (no wallet addresses). Set `CERB_CA` to show the contract address.
+
+Tests: `python tests/test_cerberus.py` (18 checks) and `python tests/test_telegram.py` (20 checks) run offline; `python tests/test_feed.py` needs the network.

@@ -91,7 +91,7 @@ def alert_card(p, wallet, when):
 <div class="card">
   <div class="top">
     <div class="brand">{_mark(COLORS['mint'])}CERBERUS</div>
-    <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {word}</div>
+    <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {'STORM · ' if p.get('storm') else ''}{word}</div>
   </div>
   <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:58px">
     <div>
@@ -112,12 +112,28 @@ def alert_card(p, wallet, when):
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:34px">
     <div><div class="label">Mark</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px">${_px(p['mark'])}</div></div>
     <div><div class="label">Liquidation</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{color}">${_px(p['liq'])}</div></div>
-    <div><div class="label">Size</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px">{p['size']:,.4g} {_e(p['coin'])}</div></div>
+    {_eta_cell(p, color)}
     <div><div class="label">PnL</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{COLORS['mint'] if pnl >= 0 else COLORS['bite']}">{pnl_s}</div></div>
   </div>
-  <div class="foot"><span>{_e(line)}</span><span>{_e(wallet)} · {_e(when)}</span></div>
+  <div class="foot"><span>{_e(_fix_line(p) or line)}</span><span>{_e(wallet)} · {_e(when)}</span></div>
 </div>"""
     return _doc(body)
+
+
+def _eta_cell(p, color):
+    if p.get("eta"):
+        from .risk import fmt_eta
+        return (f"<div><div class='label'>Liquidation in</div><div class='num' style=\"font:700 34px 'Inter Display','Inter';"
+                f"margin-top:8px;color:{color}\">{_e(fmt_eta(p['eta']['eta_min']))}</div></div>")
+    return (f"<div><div class='label'>Size</div><div class='num' style=\"font:700 34px 'Inter Display','Inter';margin-top:8px\">"
+            f"{p['size']:,.4g} {_e(p['coin'])}</div></div>")
+
+
+def _fix_line(p):
+    f = p.get("fix")
+    if not f:
+        return ""
+    return f"Fix: add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
 
 
 def status_card(account, positions, wallet, when):
@@ -277,6 +293,43 @@ def render_video(html_doc, path, seconds=4.2, fps=30, scale=1.5, height=None):
 # ------------------------------------------------------------------ staged look (matches the launch film)
 # The card floats on a dark stage under one mint key light, turned slightly in 3D with a mint rim,
 # and a big tag on the left ("Bite" on a red bar, "4% from liquidation" under it), like shot 2 of the film.
+
+def _usd(v):
+    v = v or 0
+    return f"${v / 1e9:,.2f}B" if v >= 1e9 else f"${v / 1e6:,.1f}M" if v >= 1e6 else f"${v / 1e3:,.0f}k" if v >= 1e3 else f"${v:,.0f}"
+
+
+def liq_card(ev, st, when):
+    """One liquidation for the live feed: the size, the market, and today's running total."""
+    color = COLORS["bite"] if ev["side"] == "long" else COLORS["mint"]
+    big = _usd(ev["usd"])
+    body = f"""
+<div class="card">
+  <div class="top">
+    <div class="brand">{_mark(COLORS['mint'])}CERBERUS · LIVE</div>
+    <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {'STORM · ' if st.get('storm') else ''}LIQUIDATED</div>
+  </div>
+  <div style="margin-top:46px">
+    <div class="num" style="font:800 150px/0.92 'Inter Display','Inter';letter-spacing:-0.035em;color:{color}">{big}</div>
+    <div style="display:flex;align-items:baseline;gap:22px;margin-top:18px">
+      <div style="font:800 56px 'Inter Display','Inter'">{_e(ev['coin'])}</div>
+      <div style="font:600 26px 'Inter';color:{COLORS['muted']};letter-spacing:0.06em">{_e(ev['side']).upper()} · AT ${_px(ev['px'])}</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:64px;margin-top:40px">
+    <div><div class="label">Caught today</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px">{_usd(st.get('usd'))}</div></div>
+    <div><div class="label">Liquidations</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px">{st.get('count', 0)}</div></div>
+    <div><div class="label">Longs / shorts</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px"><span style="color:{COLORS['bite']}">{_usd(st.get('long_usd'))}</span> <span style="color:{COLORS['faint']}">/</span> <span style="color:{COLORS['mint']}">{_usd(st.get('short_usd'))}</span></div></div>
+  </div>
+  <div class="foot"><span>Don't wake up liquidated. Guard your wallet with Cerberus.</span><span>Hyperliquid · {_e(when)}</span></div>
+</div>"""
+    return _doc(body)
+
+
+def liq_tag(ev):
+    color = COLORS["bite"] if ev["side"] == "long" else COLORS["mint"]
+    return "Rekt", color, f"{_usd(ev['usd'])} {ev['coin']} {ev['side']}"
+
 
 def status_tag(account, positions):
     """Tag for a status card: the worst thing on it, or Safe."""
