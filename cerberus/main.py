@@ -204,7 +204,7 @@ class Bot:
         row = []
         for n, v, style in PRESETS:
             on = tuple(float(x) for x in v) == tuple(lv)
-            row.append(_b(("● " if on else "") + f"{n} {v[0]:g}·{v[1]:g}·{v[2]:g}", "lv:" + ",".join(f"{x:g}" for x in v), style))
+            row.append(_b(("● " if on else "") + n, "lv:" + ",".join(f"{x:g}" for x in v), style))
         return {"inline_keyboard": [row, [_b("◂  Menu", "menu")]]}
 
     def wallets_view(self, chat):
