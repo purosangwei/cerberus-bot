@@ -58,16 +58,20 @@ DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid positions.\n\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
                "It checks every 20 seconds. It's a warning, not insurance.")
 
-def _b(text, data):
-    return {"text": text, "callback_data": data}
+def _b(text, data, style=None):
+    # style: "success" (green), "primary" (blue) or "danger" (red); none = Telegram's default grey
+    b = {"text": text, "callback_data": data}
+    if style:
+        b["style"] = style
+    return b
 
 
 MAIN_KB = {"inline_keyboard": [
-    [_b("🛡  Guard a wallet", "guard")],
-    [_b("📊  Status", "status"), _b("👛  Wallets", "wallets")],
+    [_b("🛡  Guard a wallet", "guard", "success")],
+    [_b("📊  Status", "status", "primary"), _b("👛  Wallets", "wallets")],
     [_b("⚙️  Levels", "levels"), _b("🐕  Heads", "how")]]}
 BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
-ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
+ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5)), ("Default", (15, 8, 4)), ("Late", (10, 5, 2.5))]
 
 WELCOME = ("<b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
@@ -197,8 +201,10 @@ class Bot:
         return f"Alerts at <b>{lv[0]:g}%</b> · <b>{lv[1]:g}%</b> · <b>{lv[2]:g}%</b> from liquidation.\nPick a preset, or send <code>/levels 12 6 3</code>"
 
     def levels_kb(self, lv):
-        row = [_b(("● " if tuple(float(x) for x in v) == tuple(lv) else "") + f"{n} {v[0]:g}·{v[1]:g}·{v[2]:g}", "lv:" + ",".join(f"{x:g}" for x in v))
-               for n, v in PRESETS]
+        row = []
+        for n, v in PRESETS:
+            on = tuple(float(x) for x in v) == tuple(lv)
+            row.append(_b(("● " if on else "") + f"{n} {v[0]:g}·{v[1]:g}·{v[2]:g}", "lv:" + ",".join(f"{x:g}" for x in v), "primary" if on else None))
         return {"inline_keyboard": [row, [_b("◂  Menu", "menu")]]}
 
     def wallets_view(self, chat):
@@ -211,8 +217,8 @@ class Bot:
         for w in ws:
             name = short(w["address"], w["label"])
             lines.append(f"<b>{html.escape(name)}</b>  <code>{w['address'][:6]}…{w['address'][-4:]}</code>")
-            rows.append([_b(f"📊  {name}", "st:" + w["address"]), _b("✖  Remove", "rm:" + w["address"])])
-        rows.append([_b("➕  Add wallet", "guard"), _b("◂  Menu", "menu")])
+            rows.append([_b(f"📊  {name}", "st:" + w["address"], "primary"), _b("✖  Remove", "rm:" + w["address"], "danger")])
+        rows.append([_b("➕  Add wallet", "guard", "success"), _b("◂  Menu", "menu")])
         return "\n".join(lines), {"inline_keyboard": rows}
 
     def edit_photo(self, chat, msg_id, path, caption, kb):
