@@ -74,7 +74,26 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
 /* three heads */
 .heads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .head { padding: 34px 28px 34px 0; }
-.head video { width: 44px; height: 44px; display: block; }
+.orb { position: relative; width: 56px; height: 56px; display: grid; place-items: center; --c: var(--growl); --beat: 2.4s; }
+.b .orb { --c: var(--bark); --beat: 1.6s; } .t .orb { --c: var(--bite); --beat: 1s; }
+.orb::before, .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--c); opacity: 0; animation: ring var(--beat) cubic-bezier(.2,.6,.3,1) infinite; }
+.orb::after { animation-delay: calc(var(--beat) / 2); }
+.orb span { position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%); animation: glow var(--beat) ease-in-out infinite; }
+.head video { width: 40px; height: 40px; display: block; position: relative; }
+@keyframes ring { 0% { transform: scale(.7); opacity: .7; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes glow { 0%, 100% { transform: scale(.85); opacity: .5; } 50% { transform: scale(1.05); opacity: 1; } }
+
+/* ticker */
+.ticker { border-bottom: 1px solid var(--line); overflow: hidden; background: rgba(4,18,26,.55); font-size: 14px; white-space: nowrap;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.ticker[hidden] { display: none; }
+.track { display: inline-flex; padding: 10px 0; animation: crawl var(--dur, 60s) linear infinite; }
+.ticker:hover .track { animation-play-state: paused; }
+.track span { padding: 0 26px; color: var(--muted); font-weight: 400; }
+.track b { font-weight: 500; margin-right: 6px; }
+.track .long b { color: var(--bite); } .track .short b { color: var(--mint); }
+.track i { font-style: normal; color: var(--fg); margin-right: 6px; }
+@keyframes crawl { to { transform: translateX(-50%); } }
 .head strong { display: block; font-size: 30px; font-weight: 500; margin-top: 14px; }
 .head p { color: var(--muted); margin-top: 4px; }
 .g strong { color: var(--growl); } .b strong { color: var(--bark); } .t strong { color: var(--bite); }
@@ -101,6 +120,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .ticker { overflow-x: auto; }
 }
 </style>
 </head>
@@ -117,6 +137,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   </a>
   <a class="tg bot-link" href="https://t.me/CerberusGaurdBot">Open in Telegram</a>
 </div></header>
+<div class="ticker" id="ticker" aria-label="Liquidation ticker" hidden><div class="track" id="track"></div></div>
 
 <main>
   <section class="wrap hero">
@@ -136,9 +157,9 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   </section>
 
   <section class="wrap heads" aria-label="Alert levels">
-    <div class="head g"><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline aria-hidden="true"></video><strong>Growl</strong><p>15% from liquidation. Getting close.</p></div>
-    <div class="head b"><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline aria-hidden="true"></video><strong>Bark</strong><p>8%. Add margin or cut size.</p></div>
-    <div class="head t"><video src="/assets/emoji/bite.webm" autoplay loop muted playsinline aria-hidden="true"></video><strong>Bite</strong><p>4%. Repeats every 10 minutes and ignores mute.</p></div>
+    <div class="head g"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline></video></div><strong>Growl</strong><p>15% from liquidation. Getting close.</p></div>
+    <div class="head b"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline></video></div><strong>Bark</strong><p>8%. Add margin or cut size.</p></div>
+    <div class="head t"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bite.webm" autoplay loop muted playsinline></video></div><strong>Bite</strong><p>4%. Repeats every 10 minutes and ignores mute.</p></div>
   </section>
 
   <section class="wrap more">
@@ -165,7 +186,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   const usd = (v) => { v = v || 0; return v >= 1e9 ? "$" + (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + Math.round(v); };
   const px = (v) => v >= 1000 ? v.toLocaleString("en-GB", { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(2) : v.toPrecision(4);
   const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago"; };
-  let shown = new Set(), first = true, shownUsd = 0;
+  let shown = new Set(), first = true, shownUsd = 0, tickSig = "";
 
   // the shield's three heads wake one after another, once, then idle
   const heads = document.querySelectorAll(".mark .h");
@@ -197,6 +218,14 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
           li.innerHTML = `<span class="amt">${usd(e.usd)}</span><span class="coin">${e.coin} ${e.side}</span><span class="meta">at ${px(e.px)} · ${ago(e.t)}</span>`;
           ul.appendChild(li); shown.add(key);
         }
+      }
+      const all = (s.recent || []).slice().sort((x, y) => y.t - x.t), sig = all.map(e => e.t + e.coin).join();
+      if (all.length && sig !== tickSig) {
+        tickSig = sig;
+        const one = all.map(e => `<span class="${e.side}"><b>${e.side === "long" ? "▼" : "▲"} ${usd(e.usd)}</b><i>${e.coin}</i>${e.side} rekt at ${px(e.px)}</span>`).join("");
+        const tr = $("track"); tr.innerHTML = one + one;
+        $("ticker").hidden = false;
+        tr.style.setProperty("--dur", Math.max(30, tr.scrollWidth / 2 / 70) + "s");
       }
       first = false;
     } catch (e) { /* keep the last good view */ }
