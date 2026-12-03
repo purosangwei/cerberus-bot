@@ -7,6 +7,7 @@ import html
 import html as _html
 import json
 import os
+import queue
 import re
 import sys
 import tempfile
@@ -21,13 +22,15 @@ from . import cards
 from .monitor import check, short, status_text
 from . import tgformat
 from . import emoji
-from .risk import assess
+from .risk import ICON, assess
 from .protect import Protector
 from .store import Store
 
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
 ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
 _S = requests.Session()
+FAIL_ALERT_AFTER = 3          # cycles in a row a wallet can go unchecked before the owner hears about it
+FAIL_NOTE_EVERY_SEC = 1800    # at most one "wallets unchecked" note per 30 min
 
 
 def fetch_state(address):
@@ -107,25 +110,37 @@ class Bot:
         self.store = Store()
         self.lock = threading.Lock()
         self.protector = Protector(self.store)
+        self.outbox = queue.Queue()
+        self.fail_streak = {}
+        self.last_fail_note = 0.0
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
 
-    def send(self, chat, text, kb=None, html=False):
+    def send(self, chat, text, kb=None, html=False, retries=0):
+        """Returns True once Telegram accepts the message. Failures are logged, never silent;
+        critical alerts pass retries>0 so a hiccup doesn't swallow a bite."""
         # everything goes out as HTML so the animated emoji can be swapped in; plain text is escaped first
         if not html:
             text = _html.escape(text)
         tries = emoji.variants(text, kb)
-        for v in tries:
-            t, k = v[0], v[1]
-            try:
-                body = {"chat_id": chat, "text": t, "disable_web_page_preview": True, "parse_mode": "HTML"}
-                if k:
-                    body["reply_markup"] = k
-                r = _S.post(self.api + "/sendMessage", json=body, timeout=15)
-                if r.ok and r.json().get("ok"):
-                    emoji.settle(tries[0], v)
-                    return
-            except Exception:
-                pass
+        last = ""
+        for attempt in range(retries + 1):
+            if attempt:
+                time.sleep(2 * attempt)
+            for v in tries:
+                t, k = v[0], v[1]
+                try:
+                    body = {"chat_id": chat, "text": t, "disable_web_page_preview": True, "parse_mode": "HTML"}
+                    if k:
+                        body["reply_markup"] = k
+                    r = _S.post(self.api + "/sendMessage", json=body, timeout=15)
+                    if r.ok and r.json().get("ok"):
+                        emoji.settle(tries[0], v)
+                        return True
+                    last = f"HTTP {getattr(r, 'status_code', '?')}: {str(getattr(r, 'text', ''))[:200]}"
+                except Exception as e:
+                    last = repr(e)[:200]
+        print(f"send failed to chat {chat}: {last}", flush=True)
+        return False
 
     def tg(self, method, data, files=None):
         """Raw Bot API call for the emoji pack (multipart when uploading files)."""
@@ -163,7 +178,7 @@ class Bot:
                 return True
         return False
 
-    def send_card(self, chat, html_doc, caption, kb=None, tag=None, html=False):
+    def send_card(self, chat, html_doc, caption, kb=None, tag=None, html=False, retries=0):
         """Render a card on the film's stage and send it as a photo; fall back to plain text if rendering fails."""
         try:
             with tempfile.TemporaryDirectory() as d:
@@ -173,10 +188,10 @@ class Bot:
                 else:
                     cards.render(html_doc, path, scale=1.5)
                 if self._send_file("sendPhoto", "photo", chat, path, caption, kb, html=html):
-                    return
+                    return True
         except Exception:
             traceback.print_exc()
-        self.send(chat, caption, kb, html=html)
+        return self.send(chat, caption, kb, html=html, retries=retries)
 
     def send_welcome(self, chat):
         path = os.path.join(ASSETS, "welcome.mp4")
@@ -444,41 +459,104 @@ class Bot:
             traceback.print_exc()
 
     # ---------------------------------------------------------------- loops
+    @staticmethod
+    def is_critical(text, card):
+        # position bites carry a card; account-level bites are plain text that opens with the red icon
+        if card:
+            return card["pos"]["level"] == "critical"
+        return text.startswith(ICON["critical"])
+
     def deliver(self, msgs):
         for chat, text, card in msgs:
-            # mute silences growl and bark for an hour; a bite always comes through
-            if self.muted(chat) and not (card and card["pos"]["level"] == "critical"):
+            crit = self.is_critical(text, card)
+            # mute silences growl and bark for an hour; a bite (position or account) always comes through
+            if self.muted(chat) and not crit:
                 continue
+            retries = 2 if crit else 0
             if card:
                 p = card["pos"]
                 self.send_card(chat, cards.alert_card(p, card["wallet"], uk_time()), text, ALERT_KB,
-                               cards.tag_for(p["level"], p["dist_pct"]))
+                               cards.tag_for(p["level"], p["dist_pct"]), retries=retries)
             else:
-                self.send(chat, text)
+                self.send(chat, text, retries=retries)
+
+    def delivery_loop(self):
+        """Card rendering is slow (a Chromium per card), so alerts go out on their own thread
+        and never hold up the next check or auto-protect."""
+        while True:
+            msgs = self.outbox.get()
+            try:
+                self.deliver(msgs)
+            except Exception:
+                traceback.print_exc()
+
+    def fetch_all(self, addrs, now=None):
+        """Fetch every watched account outside the lock. Tracks failures so a wallet can't go
+        quietly unguarded, and reports whether Hyperliquid rate-limited us."""
+        now = now or time.time()
+        states, limited = {}, False
+        for a in addrs:
+            try:
+                states[a] = fetch_state(a)
+                self.fail_streak.pop(a, None)
+            except Exception as e:
+                self.fail_streak[a] = self.fail_streak.get(a, 0) + 1
+                if getattr(getattr(e, "response", None), "status_code", None) == 429:
+                    limited = True
+                print(f"fetch failed for {a[:10]}… ({self.fail_streak[a]} in a row): {repr(e)[:160]}", flush=True)
+        for a in list(self.fail_streak):
+            if a not in addrs:
+                self.fail_streak.pop(a)
+        stuck = [a for a, n in self.fail_streak.items() if n >= FAIL_ALERT_AFTER]
+        if (stuck or limited) and now - self.last_fail_note >= FAIL_NOTE_EVERY_SEC and C.OWNER_CHAT_ID:
+            self.last_fail_note = now
+            why = "Hyperliquid is rate-limiting me. " if limited else ""
+            self.send(C.OWNER_CHAT_ID, f"⚠️ {why}{len(stuck)} of {len(addrs)} watched wallet(s) haven't been checked "
+                                       f"for {FAIL_ALERT_AFTER}+ cycles, so they aren't getting alerts right now.")
+        return states, limited
+
+    def cycle(self):
+        """One check: fetch, protect the owner's account first, then hand alerts to the delivery thread."""
+        with self.lock:
+            addrs = sorted({w["address"] for w in self.store.watches()})
+        states, limited = self.fetch_all(addrs)
+
+        def cached(a):
+            if a not in states:
+                raise LookupError("not fetched this cycle")
+            return states[a]
+
+        with self.lock:
+            msgs, crit = check(self.store, cached)
+        # protection goes before any alert is rendered or sent
+        done = set()
+        for addr, pos in crit:
+            if (addr, pos["coin"]) in done:  # same wallet watched from several chats
+                continue
+            done.add((addr, pos["coin"]))
+            wd = float(states.get(addr, {}).get("withdrawable") or 0)
+            with self.lock:
+                note = self.protector.maybe_act(addr, pos, wd)
+            if note and C.OWNER_CHAT_ID:
+                self.send(C.OWNER_CHAT_ID, note, retries=2)
+        if msgs:
+            self.outbox.put(msgs)
+        return limited
 
     def monitor_loop(self):
         while True:
+            limited = False
             try:
-                with self.lock:
-                    msgs, crit = check(self.store, fetch_state)
-                self.deliver(msgs)
-                for addr, pos in crit:
-                    with self.lock:
-                        try:
-                            wd = float(fetch_state(addr).get("withdrawable") or 0)
-                        except Exception:
-                            wd = 0.0
-                        note = self.protector.maybe_act(addr, pos, wd)
-                    if note and C.OWNER_CHAT_ID:
-                        self.send(C.OWNER_CHAT_ID, note)
+                limited = self.cycle()
             except Exception:
                 traceback.print_exc()
-            time.sleep(C.POLL_SEC)
+            time.sleep(C.POLL_SEC * (3 if limited else 1))  # back off when rate-limited
 
     def run(self):
         if not C.TELEGRAM_BOT_TOKEN:
             sys.exit("Set TELEGRAM_BOT_TOKEN first (create a bot with @BotFather).")
         self.setup_profile()
+        threading.Thread(target=self.delivery_loop, daemon=True).start()
         threading.Thread(target=self.monitor_loop, daemon=True).start()
         if C.OWNER_CHAT_ID and not emoji.ids():  # first start with an owner set: make the animated emoji pack
             threading.Thread(target=self.build_emoji, daemon=True).start()
