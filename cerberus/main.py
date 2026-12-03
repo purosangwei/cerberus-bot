@@ -4,6 +4,7 @@
   python -m cerberus.main bot                # run the Telegram bot + monitor (needs TELEGRAM_BOT_TOKEN)
 """
 import html
+import html as _html
 import json
 import os
 import re
@@ -19,6 +20,7 @@ from . import config as C
 from . import cards
 from .monitor import check, short, status_text
 from . import tgformat
+from . import emoji
 from .risk import assess
 from .protect import Protector
 from .store import Store
@@ -34,7 +36,7 @@ def fetch_state(address):
     return r.json()
 
 
-HELP = """<b>C E R B E R U S</b>
+HELP = """🛡  <b>C E R B E R U S</b>
 <i>Liquidation guard for Hyperliquid</i>
 
 <blockquote>🟡  <b>GROWL</b>   ·  {0:g}% from liquidation
@@ -75,9 +77,9 @@ BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
-WELCOME = ("<b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
+WELCOME = ("🛡  <b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
            "Liquidation alerts for Hyperliquid. No keys, no sign-up.\nTap a button to start.")
-MENU = "<b>C E R B E R U S</b>  ·  <i>menu</i>"
+MENU = "🛡  <b>C E R B E R U S</b>  ·  <i>menu</i>"
 
 
 def uk_time():
@@ -108,26 +110,60 @@ class Bot:
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
 
     def send(self, chat, text, kb=None, html=False):
-        try:
-            body = {"chat_id": chat, "text": text, "disable_web_page_preview": True}
-            if html:
-                body["parse_mode"] = "HTML"
-            if kb:
-                body["reply_markup"] = kb
-            _S.post(self.api + "/sendMessage", json=body, timeout=15)
-        except Exception:
-            pass
+        # everything goes out as HTML so the animated emoji can be swapped in; plain text is escaped first
+        if not html:
+            text = _html.escape(text)
+        rich = emoji.swap(text)
+        for t in ([rich, text] if rich != text else [text]):
+            try:
+                body = {"chat_id": chat, "text": t, "disable_web_page_preview": True, "parse_mode": "HTML"}
+                if kb:
+                    body["reply_markup"] = kb
+                r = _S.post(self.api + "/sendMessage", json=body, timeout=15)
+                if r.ok and r.json().get("ok"):
+                    if t is not rich and rich != text:
+                        emoji.disable()  # Telegram refused the custom emoji; plain from now on
+                        print("custom emoji refused, sending plain from now on", flush=True)
+                    return
+            except Exception:
+                pass
 
-    # ---------------------------------------------------------------- cards
+    def tg(self, method, data, files=None):
+        """Raw Bot API call for the emoji pack (multipart when uploading files)."""
+        try:
+            if files:
+                r = _S.post(f"{self.api}/{method}", data=data, files=files, timeout=120)
+            else:
+                r = _S.post(f"{self.api}/{method}", json=data, timeout=30)
+            return r.json()
+        except Exception as e:
+            return {"ok": False, "description": str(e)}
+
+    def build_emoji(self, chat=None, force=False):
+        try:
+            name, m = emoji.ensure_pack(self.tg, C.OWNER_CHAT_ID, force=force)
+            print("emoji pack", name, len(m), flush=True)
+            if chat:
+                self.send(chat, f"🛡  <b>Emoji pack ready</b> · {len(m)} animated icons\nhttps://t.me/addemoji/{name}", BACK_KB, html=True)
+        except Exception as e:
+            traceback.print_exc()
+            if chat:
+                self.send(chat, f"Couldn't build the emoji pack: {e}"[:300])
+
     def _send_file(self, method, field, chat, path, caption, kb=None, html=False):
-        data = {"chat_id": str(chat), "caption": caption[:1000]}
-        if html:
-            data["parse_mode"] = "HTML"
-        if kb:
-            data["reply_markup"] = json.dumps(kb)
-        with open(path, "rb") as fh:
-            r = _S.post(f"{self.api}/{method}", data=data, files={field: fh}, timeout=60)
-        return r.ok and r.json().get("ok")
+        caption = caption[:1000] if html else _html.escape(caption[:1000])
+        rich = emoji.swap(caption)
+        for c in ([rich, caption] if rich != caption else [caption]):
+            data = {"chat_id": str(chat), "caption": c, "parse_mode": "HTML"}
+            if kb:
+                data["reply_markup"] = json.dumps(kb)
+            with open(path, "rb") as fh:
+                r = _S.post(f"{self.api}/{method}", data=data, files={field: fh}, timeout=60)
+            if r.ok and r.json().get("ok"):
+                if c is not rich and rich != caption:
+                    emoji.disable()
+                return True
+        return False
 
     def send_card(self, chat, html_doc, caption, kb=None, tag=None, html=False):
         """Render a card on the film's stage and send it as a photo; fall back to plain text if rendering fails."""
@@ -172,7 +208,7 @@ class Bot:
             with self.lock:
                 self.store.put(f"await:{chat}", "watch")
             return self.send_photo(chat, self.panel("guard", cards.guard_panel),
-                                   "Paste your Hyperliquid address below 👇\n<code>0xYourAddress name</code>", BACK_KB)
+                                   "👛  Paste your Hyperliquid address below\n<code>0xYourAddress name</code>", BACK_KB)
         if which == "help":
             return self.send(chat, HELP.format(*self.levels_of(chat)), BACK_KB, html=True)
         if which in ("levels", "how"):  # "how" = the old Heads button, still on older menus in chats
@@ -198,7 +234,7 @@ class Bot:
         return cards.render_cached("levels2_" + "_".join(f"{x:g}" for x in lv), cards.levels_panel(*lv), os.path.join(C.DATA_DIR, "img"))
 
     def levels_caption(self, lv):
-        return f"Alerts at <b>{lv[0]:g}%</b> · <b>{lv[1]:g}%</b> · <b>{lv[2]:g}%</b> from liquidation.\nPick a preset, or send <code>/levels 12 6 3</code>"
+        return f"🎚  Alerts at <b>{lv[0]:g}%</b> · <b>{lv[1]:g}%</b> · <b>{lv[2]:g}%</b> from liquidation.\nPick a preset, or send <code>/levels 12 6 3</code>"
 
     def levels_kb(self, lv):
         row = []
@@ -223,11 +259,17 @@ class Bot:
 
     def edit_photo(self, chat, msg_id, path, caption, kb):
         try:
-            media = {"type": "photo", "media": "attach://p", "caption": caption, "parse_mode": "HTML"}
-            with open(path, "rb") as fh:
-                r = _S.post(self.api + "/editMessageMedia", data={"chat_id": str(chat), "message_id": str(msg_id),
-                            "media": json.dumps(media), "reply_markup": json.dumps(kb)}, files={"p": fh}, timeout=60)
-            return r.ok
+            rich = emoji.swap(caption)
+            for c in ([rich, caption] if rich != caption else [caption]):
+                media = {"type": "photo", "media": "attach://p", "caption": c, "parse_mode": "HTML"}
+                with open(path, "rb") as fh:
+                    r = _S.post(self.api + "/editMessageMedia", data={"chat_id": str(chat), "message_id": str(msg_id),
+                                "media": json.dumps(media), "reply_markup": json.dumps(kb)}, files={"p": fh}, timeout=60)
+                if r.ok:
+                    if c is not rich and rich != caption:
+                        emoji.disable()
+                    return True
+            return False
         except Exception:
             traceback.print_exc()
             return False
@@ -314,6 +356,13 @@ class Bot:
                 self.store.set_levels(chat, a, b, c)
                 self.store.put(f"levels:{chat}", f"{a:g},{b:g},{c:g}")
                 return self.send(chat, f"Alerts set at {a:g}% / {b:g}% / {c:g}% from liquidation.", BACK_KB)
+            if cmd == "/emojipack":
+                if not C.OWNER_CHAT_ID:
+                    return self.send(chat, f"Your Telegram id is <code>{chat}</code>. Set it as CERB_OWNER_CHAT_ID on Render, then send /emojipack again.", html=True)
+                if not owner:
+                    return self.send(chat, "I don't know that one.", MAIN_KB)
+                threading.Thread(target=self.build_emoji, args=(chat, bool(args and args[0] == "force")), daemon=True).start()
+                return self.send(chat, "🛡  Building the emoji pack…")
             if cmd == "/auto":
                 if not owner:
                     return self.send(chat, "Auto-protect is only for the bot owner's own account.")
@@ -429,6 +478,8 @@ class Bot:
             sys.exit("Set TELEGRAM_BOT_TOKEN first (create a bot with @BotFather).")
         self.setup_profile()
         threading.Thread(target=self.monitor_loop, daemon=True).start()
+        if C.OWNER_CHAT_ID and not emoji.ids():  # first start with an owner set: make the animated emoji pack
+            threading.Thread(target=self.build_emoji, daemon=True).start()
         if os.environ.get("PORT"):  # hosted as a web service: answer health checks
             threading.Thread(target=_health_server, args=(int(os.environ["PORT"]),), daemon=True).start()
         offset = int(self.store.get("tg_offset", 0) or 0)
