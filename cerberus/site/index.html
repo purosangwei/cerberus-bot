@@ -55,6 +55,7 @@ h1 { font-size: clamp(44px, 6.4vw, 82px); line-height: .98; font-weight: 800; le
 .tape { border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(180deg, rgba(20,64,77,.35), rgba(10,37,48,.15));
   padding: 8px 0; min-height: 440px; overflow: hidden; position: relative; }
 .tape h2 { font-size: 14px; font-weight: 600; color: var(--muted); padding: 14px 22px 10px; display: flex; align-items: center; gap: 10px; }
+.tape h2 { white-space: nowrap; }
 .uw { margin-left: auto; color: var(--mint); text-decoration: none; font-weight: 600; }
 .uw:hover { text-decoration: underline; }
 .live { width: 8px; height: 8px; border-radius: 50%; background: var(--bite); box-shadow: 0 0 0 0 rgba(255,77,94,.6); animation: pulse 1.6s infinite; }
@@ -129,7 +130,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       </div>
     </div>
     <div class="tape" aria-label="Live liquidations on Hyperliquid">
-      <h2><i class="live" aria-hidden="true"></i>Live liquidations<a class="uw" href="https://t.me/CerberusUnderworld">Follow in The Underworld</a></h2>
+      <h2><i class="live" aria-hidden="true"></i>Live liquidations<a class="uw" href="https://t.me/CerberusUnderworld">The Underworld</a></h2>
       <ul class="rows" id="rows"><li class="empty">Watching every big order on Hyperliquid. Liquidations show up here the moment they happen.</li></ul>
     </div>
   </section>
