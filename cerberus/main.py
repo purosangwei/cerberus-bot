@@ -72,7 +72,7 @@ MAIN_KB = {"inline_keyboard": [
     [_b("⚙️  Levels", "levels"), _b("🐕  Heads", "how")]]}
 BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
-PRESETS = [("Early", (20, 10, 5)), ("Default", (15, 8, 4)), ("Late", (10, 5, 2.5))]
+PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
 WELCOME = ("<b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
            "Liquidation alerts for Hyperliquid. No keys, no sign-up.\nTap a button to start.")
@@ -202,9 +202,9 @@ class Bot:
 
     def levels_kb(self, lv):
         row = []
-        for n, v in PRESETS:
+        for n, v, style in PRESETS:
             on = tuple(float(x) for x in v) == tuple(lv)
-            row.append(_b(("● " if on else "") + f"{n} {v[0]:g}·{v[1]:g}·{v[2]:g}", "lv:" + ",".join(f"{x:g}" for x in v), "primary" if on else None))
+            row.append(_b(("● " if on else "") + f"{n} {v[0]:g}·{v[1]:g}·{v[2]:g}", "lv:" + ",".join(f"{x:g}" for x in v), style))
         return {"inline_keyboard": [row, [_b("◂  Menu", "menu")]]}
 
     def wallets_view(self, chat):
