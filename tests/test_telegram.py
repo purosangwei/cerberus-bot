@@ -96,4 +96,53 @@ bot.on_button({"id": "q8", "data": "lv:10,5,2.5", "message": {"chat": {"id": 6},
 bot.handle(6, "0x" + "2" * 40)
 ok("preset applies to wallets added later", all(w["warn"] == 10 for w in bot.store.watches(6)))
 
-print(f"\n{20 - fails}/20 passed"); sys.exit(1 if fails else 0)
+# ---- safety fixes: account bites ignore mute, failed sends are retried and reported,
+# ---- unreachable wallets are reported, protection runs before alerts are rendered
+fake.calls.clear()
+bot.store.put("mute:1", __import__("time").time() + 3600)
+bot.deliver([(1, "🔴 main: account margin 90% used (liquidation at 100%). Account value $1,000.", None)])
+ok("an account-level bite still comes through while muted", methods() == ["sendMessage"], methods())
+
+class FailS(FakeS):
+    def post(self, url, json=None, data=None, files=None, timeout=None):
+        self.calls.append((url.rsplit("/", 1)[1], json or data, {}))
+        r = Resp(ok=False); r.status_code = 500; r.text = "down"; return r
+real, M._S = M._S, FailS()
+M.time.sleep, real_sleep = (lambda s: None), M.time.sleep
+sent = bot.send(9, "🔴 bite", retries=2)
+ok("a failed critical send is retried, then reported as failed", sent is False and len(M._S.calls) >= 3, len(M._S.calls))
+M._S, M.time.sleep = real, real_sleep
+
+import requests as _rq
+C = M.C
+C.OWNER_CHAT_ID = "1"
+bot.store.add_watch("8", "0x" + "3" * 40, "x")
+def boom(a):
+    if a == "0x" + "3" * 40:
+        raise _rq.ConnectionError("hl down")
+    return STATE
+real_fetch, M.fetch_state = M.fetch_state, boom
+bot.last_fail_note = 0.0
+fake.calls.clear()
+for _ in range(M.FAIL_ALERT_AFTER):
+    bot.cycle()
+notes = [c for c in fake.calls if c[0] == "sendMessage" and "been checked" in c[1]["text"]]
+ok("owner is told when a wallet keeps failing to load", len(notes) == 1 and str(notes[0][1]["chat_id"]) == "1", [c[0] for c in fake.calls])
+M.fetch_state = real_fetch
+
+order = []
+real_act = bot.protector.maybe_act
+bot.protector.maybe_act = lambda *a: order.append("protect")
+real_put = bot.outbox.put
+bot.outbox.put = lambda m: order.append("alerts")
+crit_state = {"marginSummary": {"accountValue": "10000"}, "crossMaintenanceMarginUsed": "100", "withdrawable": "0",
+              "assetPositions": [{"position": {"coin": "ETH", "szi": "1", "positionValue": "100", "liquidationPx": "98",
+              "leverage": {"type": "cross", "value": 20}, "entryPx": "100", "unrealizedPnl": "0"}}]}
+M.fetch_state = lambda a: crit_state
+bot.store.add_watch("11", "0x" + "4" * 40, "a"); bot.store.add_watch("12", "0x" + "4" * 40, "b")
+bot.cycle()
+ok("auto-protect runs before alerts are queued, once per wallet", order[:1] == ["protect"] and "alerts" in order
+   and order.count("protect") == len({w["address"] for w in bot.store.watches()}), order)
+bot.protector.maybe_act, bot.outbox.put, M.fetch_state = real_act, real_put, real_fetch
+
+print(f"\n{24 - fails}/24 passed"); sys.exit(1 if fails else 0)
