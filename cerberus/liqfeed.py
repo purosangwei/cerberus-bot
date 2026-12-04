@@ -246,7 +246,7 @@ class Feed:
             s["long_usd" if side == "long" else "short_usd"] += usd
             if not s["biggest"] or usd > s["biggest"]["usd"]:
                 s["biggest"] = ev
-            s["recent"] = ([ev] + s["recent"])[:30]
+            s["recent"] = ([ev] + s["recent"])[:60]
             self._save()
             self.recent_liq.append((time.time(), usd))
             self._check_storm()
