@@ -201,7 +201,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       </div>
     </div>
     <div class="tape" aria-label="Live liquidations on Hyperliquid">
-      <h2><i class="live" aria-hidden="true"></i>Last 15 minutes<a class="uw" href="https://t.me/CerberusUnderworld">The Underworld</a></h2>
+      <h2><i class="live" aria-hidden="true"></i>Live liquidations<a class="uw" href="https://t.me/CerberusUnderworld">The Underworld</a></h2>
       <ul class="rows" id="rows"><li class="empty">Watching every big order on Hyperliquid. Liquidations show up here the moment they happen.</li></ul>
     </div>
   </section>
@@ -291,12 +291,8 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Cerberus is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "Elysium"); }
-      const ul = $("rows"), sorted = (s.recent || []).slice().sort((x, y) => y.t - x.t);
-      const recent = sorted.filter(e => Date.now() - e.t < 15 * 60e3).slice(0, 6);
-      if (!recent.length) {
-        const l = sorted[0];
-        ul.innerHTML = `<li class="empty">${l ? `Quiet for the last 15 minutes. Last one: ${l.coin} ${l.side} ${usd(l.usd)}, ${ago(l.t)}.` : "Watching every big order on Hyperliquid. Liquidations show up here the moment they happen."}</li>`;
-      } else {
+      const ul = $("rows"), recent = (s.recent || []).slice().sort((x, y) => y.t - x.t).slice(0, 6);
+      if (recent.length) {
         ul.innerHTML = "";
         for (const e of recent) {
           const key = e.t + e.coin + e.usd, li = document.createElement("li");
