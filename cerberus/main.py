@@ -476,6 +476,8 @@ class Bot:
         with self.lock:
             waiting = self.store.get(f"await:{chat}") == "watch"
         if cmd == "/start":
+            if owner and not emoji.ids():   # Telegram only lets a bot make a pack for someone who has started it
+                threading.Thread(target=self.build_emoji, daemon=True).start()
             return self.send_welcome(chat)
         if cmd == "/help":
             return self.screen(chat, "help")
