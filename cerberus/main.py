@@ -104,6 +104,45 @@ _TYPES = {".html": "text/html; charset=utf-8", ".woff2": "font/woff2", ".webm": 
           ".jpg": "image/jpeg", ".json": "application/json", ".mp4": "video/mp4"}
 
 
+_WICK = {}            # (coin, side, lev) -> (time, result)
+_WICK_FETCHES = []    # times of uncached candle pulls, to stay well inside Hyperliquid's limits
+
+
+def _wick_api(coin, side, lev):
+    coin, side = coin.strip().upper()[:20], side.lower()
+    try:
+        lev = float(lev)
+    except ValueError:
+        return 400, {"error": "Leverage should be a number."}
+    MKT.max_lev("BTC")
+    if coin not in MKT._meta[1]:
+        return 404, {"error": f"{coin or 'That coin'} isn't on Hyperliquid."}
+    mx = MKT.max_lev(coin)
+    if side not in ("long", "short"):
+        side = "long"
+    if not 1 <= lev <= mx:
+        return 400, {"error": f"{coin} goes from 1x to {mx:g}x.", "max": mx}
+    key = (coin, side, round(lev, 1))
+    hit = _WICK.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return 200, hit[1]
+    if (coin, 30) not in MKT._candles:
+        now = time.time()
+        _WICK_FETCHES[:] = [t for t in _WICK_FETCHES if now - t < 60]
+        if len(_WICK_FETCHES) >= 20:
+            return 429, {"error": "Busy right now. Try again in a minute."}
+        _WICK_FETCHES.append(now)
+    cs = MKT.candles(coin, days=30)
+    if len(cs) < 48:
+        return 503, {"error": "Couldn't get price history just now."}
+    r = edge.wick_test(cs, side, lev, MKT.mm(coin), 24, mx)
+    r.update({"coin": coin, "side": side, "lev": lev, "max": mx})
+    if len(_WICK) > 2000:
+        _WICK.clear()
+    _WICK[key] = (time.time(), r)
+    return 200, r
+
+
 def _health_server(port, bot=None):
     """Health checks, plus the landing page (/), live stats (/api/stats) and its assets."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -135,6 +174,15 @@ def _health_server(port, bot=None):
                     if st.get("biggest"):
                         st["biggest"] = {k: v for k, v in st["biggest"].items() if k != "user"}
                     return self._send(200, json.dumps(st).encode(), _TYPES[".json"])
+                if path == "/api/coins":
+                    MKT.max_lev("BTC")
+                    coins = sorted(MKT._meta[1].items(), key=lambda kv: kv[0])
+                    return self._send(200, json.dumps([{"coin": c, "max": m} for c, m in coins]).encode(), _TYPES[".json"], "public, max-age=600")
+                if path == "/api/test":
+                    from urllib.parse import parse_qs
+                    q = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                    code, body = _wick_api(q.get("coin", ""), q.get("side", "long"), q.get("lev", ""))
+                    return self._send(code, json.dumps(body).encode(), _TYPES[".json"])
                 if path.startswith("/assets/"):
                     rel = os.path.normpath(path[len("/assets/"):]).lstrip("/")
                     full = os.path.join(ASSETS, rel)

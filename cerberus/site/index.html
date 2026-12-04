@@ -91,6 +91,48 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
   border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .sound:hover { border-color: var(--mint); }
 
+/* wick test, glow fields in Cerberus colours */
+.wick { --accent-rgb: 151,252,228; --ink-dim: var(--muted); --ink-faint: var(--faint); padding-top: 64px; }
+.wick-head h2 { font-size: 30px; font-weight: 400; }
+.wick-head p { color: var(--muted); margin-top: 6px; max-width: 52ch; }
+.wick-head { margin-bottom: 18px; }
+.gf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 10px; margin: 0 -18px; }
+.gf-cell.c2 { grid-column: span 2; }
+.gf-cell { --mx: 50%; --my: 50%; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 16px 18px; border-radius: 16px; cursor: text; border: 1px solid transparent; background: transparent;
+  transition: border-color .25s ease, box-shadow .3s ease; }
+.gf-cell::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(260px circle at var(--mx) var(--my), rgba(var(--accent-rgb), .12), rgba(var(--accent-rgb), 0) 70%); }
+.gf-cell > * { position: relative; }
+.gf-cell:hover { border-color: rgba(151,252,228,.1); box-shadow: 0 0 34px -14px rgba(var(--accent-rgb), .4); }
+.gf-cell:hover::before, .gf-cell:focus-within::before { opacity: 1; }
+.gf-cell:focus-within { border-color: rgba(var(--accent-rgb), .45); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .1), 0 0 40px -12px rgba(var(--accent-rgb), .5); }
+.gf-cell.out { cursor: default; }
+.gf-lbl { font-size: 13px; font-weight: 300; color: var(--muted); }
+.gf-hint { font-size: 12.5px; font-weight: 300; color: var(--faint); }
+.gf-row { display: flex; align-items: baseline; gap: 3px; min-width: 0; }
+.gf-u { font-size: clamp(24px, 2.6vw, 30px); font-weight: 200; color: var(--faint); }
+.gf-val { font: inherit; font-size: clamp(24px, 2.6vw, 30px); font-weight: 200; line-height: 1.2; color: var(--fg); background: transparent; border: 0; outline: none;
+  padding: 0; margin: 0; width: 100%; min-width: 0; border-radius: 0; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; }
+.gf-val::-webkit-outer-spin-button, .gf-val::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+select.gf-val { cursor: pointer; font-size: clamp(22px, 2.3vw, 26px); padding-right: 26px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%2393bcc2' stroke-width='1.4'/></svg>") no-repeat right 4px center; }
+select.gf-val option { background: #0a2530; color: var(--fg); font-size: 15px; }
+.gf-tog { gap: 20px; }
+.gf-tog button.gf-val { width: auto; cursor: pointer; color: var(--faint); transition: color .2s ease, text-shadow .2s ease; }
+.gf-tog button.gf-val:hover { color: var(--muted); }
+.gf-tog button.gf-val[aria-pressed="true"] { color: var(--fg); text-shadow: 0 0 18px rgba(var(--accent-rgb), .55); }
+.gf-out .v { font-size: clamp(26px, 2.8vw, 34px); font-weight: 200; font-variant-numeric: tabular-nums; color: var(--fg); }
+.gf-out .v.bad { color: var(--bite); } .gf-out .v.warn { color: var(--growl); } .gf-out .v.good { color: var(--mint); }
+.gf-outs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; margin: 10px -18px 0; }
+.gf-cell.pulse { animation: gf-pulse .9s ease-out; }
+@keyframes gf-pulse { 0% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35), 0 0 36px -10px rgba(var(--accent-rgb), .55); } 100% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0), 0 0 36px -10px rgba(var(--accent-rgb), 0); } }
+.wick-go { justify-content: flex-end; }
+.wick-link { color: var(--mint); font-size: 15px; font-weight: 400; text-decoration: underline; text-decoration-color: rgba(151,252,228,.35); text-underline-offset: 5px; }
+.wick-link:hover { text-decoration-color: var(--mint); }
+@media (max-width: 760px) { .gf-cell.c2 { grid-column: span 3; } .gf-outs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .gf-grid { grid-template-columns: 1fr; margin: 0 -14px; } .gf-cell.c2 { grid-column: auto; } .gf-cell { padding: 14px; } .gf-outs { margin: 10px -14px 0; } }
+
 /* ticker */
 .ticker { border-bottom: 1px solid var(--line); overflow: hidden; background: rgba(4,18,26,.55); font-size: 14px; white-space: nowrap;
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
@@ -151,7 +193,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   <section class="wrap hero">
     <div>
       <h1>Don't wake up liquidated.</h1>
-      <p class="lede">Cerberus watches your Hyperliquid positions and warns you on Telegram before they're gone, with the fix in the same message.</p>
+      <p class="lede">Cerberus watches your Hyperliquid positions, warns you on Telegram before they're gone, and works out the cheapest way to save them.</p>
       <a class="cta bot-link" href="https://t.me/CerberusGaurdBot">Guard my wallet</a>
       <div class="today" id="today" aria-live="polite" hidden>
         <div><b id="usd">$0</b><span>liquidated on Hyperliquid today, caught by Cerberus</span></div>
@@ -170,15 +212,42 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   </section>
 
   <section class="wrap heads" aria-label="Alert levels">
-    <div class="head g"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline></video></div><strong>Growl</strong><p>15% from liquidation. Getting close.</p></div>
-    <div class="head b"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline></video></div><strong>Bark</strong><p>8%. Add margin or cut size.</p></div>
+    <div class="head g"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline></video></div><strong>Growl</strong><p>15% from liquidation, or two normal swings on a wild coin.</p></div>
+    <div class="head b"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline></video></div><strong>Bark</strong><p>8%, or one normal 2-hour swing. Time to act.</p></div>
     <div class="head t"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bite.webm" autoplay loop muted playsinline></video></div><strong>Bite</strong><p>4%. Repeats every 10 minutes and ignores mute.</p></div>
+  </section>
+
+  <section class="wrap wick" aria-labelledby="wickTitle">
+    <div class="wick-head">
+      <h2 id="wickTitle">Wick test</h2>
+      <p>Would your trade have survived the last 30 days? Every hour is an entry, held for 24 hours.</p>
+    </div>
+    <form class="gf-grid" id="wickForm" autocomplete="off" novalidate>
+      <label class="gf-cell c2"><span class="gf-lbl">Coin</span>
+        <select class="gf-val" id="wCoin"><option>ETH</option></select></label>
+      <div class="gf-cell c2" role="group" aria-labelledby="wSideL"><span class="gf-lbl" id="wSideL">Side</span>
+        <span class="gf-row gf-tog" id="wSide">
+          <button type="button" class="gf-val" data-v="long" aria-pressed="true">Long</button>
+          <button type="button" class="gf-val" data-v="short" aria-pressed="false">Short</button>
+        </span></div>
+      <label class="gf-cell c2"><span class="gf-lbl">Leverage</span>
+        <span class="gf-row"><input class="gf-val hug" id="wLev" type="number" inputmode="decimal" min="1" value="20"><span class="gf-u">x</span></span>
+        <span class="gf-hint" id="wMax">&nbsp;</span></label>
+    </form>
+    <div aria-live="polite">
+      <div class="gf-outs">
+        <div class="gf-cell out gf-out"><span class="gf-lbl">Wicked out</span><span class="v" id="oRate">–</span><span class="gf-hint">of 24h holds</span></div>
+        <div class="gf-cell out gf-out"><span class="gf-lbl">Worst wick</span><span class="v" id="oWorst">–</span><span class="gf-hint">against you in 24h</span></div>
+        <div class="gf-cell out gf-out"><span class="gf-lbl">Safe up to</span><span class="v" id="oSafe">–</span><span class="gf-hint">survived 95% of holds</span></div>
+        <div class="gf-cell out gf-out wick-go"><span class="gf-lbl" id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/CerberusGaurdBot">Guard the real thing</a></div>
+      </div>
+    </div>
   </section>
 
   <section class="wrap more">
     <div><h3>How long you've got</h3><p>When price is closing in, alerts show the speed and the time left: closing 1.2% a minute, liquidation in about 6 minutes.</p></div>
     <div><h3>The cheapest way out</h3><p>Cerberus looks across all your positions and finds the smallest move that gets you safe. Cut ETH 30%, or add $480. It also tells you how big a market drop takes the whole account.</p></div>
-    <div><h3>Wick test</h3><p>Send /test ETH long 20x before you open it. You'll see how often that trade got wicked out over the last 30 days, and the leverage that would have survived.</p></div>
+    <div><h3>Wild coins warn earlier</h3><p>4% away means nothing on a coin that swings 10% an hour. Cerberus learns each coin's normal swing and warns you by that, not just a flat number.</p></div>
   </section>
 
   <section class="wrap token" id="token" hidden>
@@ -248,6 +317,59 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     } catch (e) { /* keep the last good view */ }
   }
   tick(); setInterval(tick, 5000);
+
+  // wick test
+  (() => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sel = $("wCoin"), lev = $("wLev"), side = $("wSide");
+    let max = {}, timer = 0, seq = 0;
+    document.querySelectorAll(".gf-cell").forEach(c => c.addEventListener("pointermove", e => {
+      const r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px");
+    }));
+    const hug = el => el.style.width = "calc(" + Math.max(1, (el.value || "").length) + "ch + 3px)";
+    hug(lev);
+    side.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      side.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b ? "true" : "false")); later();
+    }));
+    function setOut(el, n, fmt, cls) {
+      el.className = "v " + (cls || "");
+      if (n == null) { el.textContent = "–"; el._v = undefined; return; }
+      const from = el._v; if (from === n) return; el._v = n;
+      const box = el.closest(".gf-cell"); box.classList.remove("pulse"); void box.offsetWidth; if (!reduced) box.classList.add("pulse");
+      if (from === undefined || reduced) { el.textContent = fmt(n); return; }
+      const t0 = performance.now(); cancelAnimationFrame(el._raf);
+      (function step(now) { let k = Math.min(1, (now - t0) / 380); k = 1 - Math.pow(1 - k, 3);
+        el.textContent = fmt(from + (n - from) * k); if (k < 1) el._raf = requestAnimationFrame(step); })(t0);
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(run, 280); }
+    async function run() {
+      const coin = sel.value, s = side.querySelector("[aria-pressed=true]").dataset.v, L = parseFloat(lev.value);
+      $("wMax").textContent = max[coin] ? coin + " goes up to " + max[coin] + "x" : "\u00a0";
+      if (!(L >= 1)) return;
+      const my = ++seq;
+      $("oMsg").textContent = "Testing…";
+      try {
+        const r = await fetch(`/api/test?coin=${encodeURIComponent(coin)}&side=${s}&lev=${L}`);
+        const d = await r.json();
+        if (my !== seq) return;
+        if (!r.ok) { $("oMsg").textContent = d.error || "Couldn't run that."; ["oRate", "oWorst", "oSafe"].forEach(id => setOut($(id), null)); return; }
+        const pct = d.rate * 100;
+        setOut($("oRate"), pct, v => Math.round(v) + "%", pct > 25 ? "bad" : pct > 5 ? "warn" : "good");
+        setOut($("oWorst"), d.worst_pct, v => v.toFixed(1) + "%");
+        setOut($("oSafe"), d.safe_lev, v => Math.round(v) + "x", "good");
+        $("oMsg").textContent = pct === 0 ? `${L}x survived every hold.` : pct > 25 ? `${L}x got wicked out a lot.` : `${L}x mostly made it.`;
+      } catch (e) { if (my === seq) $("oMsg").textContent = "Couldn't reach the server."; }
+    }
+    lev.addEventListener("input", () => { hug(lev); later(); });
+    sel.addEventListener("change", run);
+    fetch("/api/coins").then(r => r.json()).then(list => {
+      const top = ["BTC", "ETH", "SOL", "HYPE", "XRP", "DOGE"];
+      list.forEach(c => max[c.coin] = c.max);
+      const names = top.filter(c => max[c]).concat(list.map(c => c.coin).filter(c => !top.includes(c)));
+      sel.innerHTML = names.map(c => `<option${c === "ETH" ? " selected" : ""}>${c}</option>`).join("");
+      run();
+    }).catch(run);
+  })();
 
   // the film plays only while it's on screen
   const film = $("film");
