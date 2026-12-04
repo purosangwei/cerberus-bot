@@ -637,7 +637,7 @@ class Bot:
                                    f"and warning earlier.", self.feed_kb(), html=True, fancy=False)
 
     def feed_kb(self):
-        u = self.username or "CerberusGaurdBot"
+        u = self.username or "CerberusShieldBot"
         return {"inline_keyboard": [[{"text": "🛡  Guard your wallet", "url": f"https://t.me/{u}?start=feed"}]]}
 
     def poster_loop(self):
@@ -729,6 +729,13 @@ class Bot:
         threading.Thread(target=self.feed.run, daemon=True).start()
         threading.Thread(target=self.poster_loop, daemon=True).start()
         threading.Thread(target=self.monitor_loop, daemon=True).start()
+        if self.username and self.store.get("tg_bot") != self.username:
+            # a different bot token than last run: its update ids start fresh, and its emoji pack is its own
+            self.store.put("tg_offset", 0)
+            self.store.put("tg_bot", self.username)
+            self.store.commit()
+            if emoji.saved_pack() and emoji.saved_pack() != emoji.pack_name(self.username):
+                emoji.reset()
         if C.OWNER_CHAT_ID and not emoji.ids():  # first start with an owner set: make the animated emoji pack
             threading.Thread(target=self.build_emoji, daemon=True).start()
         if os.environ.get("PORT"):  # hosted as a web service: answer health checks

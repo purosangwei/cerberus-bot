@@ -35,6 +35,19 @@ def ids():
     return _state["ids"]
 
 
+def saved_pack():
+    try:
+        with open(IDS_PATH) as f:
+            return json.load(f).get("pack")
+    except Exception:
+        return None
+
+
+def reset():
+    """Forget the saved ids (e.g. the bot changed, so its pack is a different one)."""
+    _state.update(loaded=True, ids={})
+
+
 def active():
     return _state["on"] and bool(ids())
 
