@@ -20,7 +20,7 @@ class FakeS:
         method = url.rsplit("/", 1)[1]
         self.calls.append((method, json or data, {k: v.read()[:8] for k, v in (files or {}).items()}))
         return Resp()
-fake = FakeS(); M._S = fake
+fake = FakeS(); M._S = fake; M.MKT = None  # market data is tested in test_edge.py
 
 STATE = {"marginSummary": {"accountValue": "10000", "totalNtlPos": "60000"}, "crossMaintenanceMarginUsed": "3000",
          "withdrawable": "0", "assetPositions": [{"position": {"coin": "BTC", "szi": "1", "positionValue": "60000",

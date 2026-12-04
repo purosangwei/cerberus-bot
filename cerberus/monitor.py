@@ -2,7 +2,8 @@
 import time
 
 from . import config as C
-from .risk import ICON, LEVELS, assess, describe, eta_for, fix_for, level_for_distance, level_for_ratio, worse
+from .risk import ICON, LEVELS, assess, describe, eta_for, fix_for, level_for_distance, level_for_ratio, market_line, worse
+from . import edge
 
 RELEASE = 1.25   # hysteresis: a position must clear its level's threshold by 25% before "recovered"
 _HIST = {}        # (address, coin) -> [(t, dist_pct)] for closing speed / ETA
@@ -14,7 +15,9 @@ def _released_level(item, w, is_acct):
         r = item["ratio_pct"]
         return level_for_ratio(None if r is None else r * RELEASE, C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
     d = item["dist_pct"]
-    return level_for_distance(None if d is None else d / RELEASE, w["warn"], w["danger"], w["critical"])
+    flat = level_for_distance(None if d is None else d / RELEASE, w["warn"], w["danger"], w["critical"])
+    vol = edge.vol_level(None if d is None else d / RELEASE, item.get("swing"))
+    return vol if worse(vol, flat) else flat
 
 
 def _record(addr, state, now):
@@ -31,11 +34,43 @@ def _record(addr, state, now):
         del _HIST[k]
 
 
+def enrich(a, w, mkt=None, addr=None, now=None, factor=1.0):
+    """Adds the swing, vol-aware level, ETA, fix and market-wide distance to an assess() result, in place."""
+    pos = a["positions"]
+    for p in pos:
+        if mkt and p["dist_pct"] is not None and p["dist_pct"] <= 3 * w["warn"]:   # only coins anywhere near danger
+            p["swing"] = mkt.swing(p["coin"])
+            vl = edge.vol_level(p["dist_pct"], p["swing"])
+            if worse(vl, p["level"]):
+                p["level"], p["vol"] = vl, True
+        if addr is not None:
+            p["eta"] = eta_for(_HIST.get((addr, p["coin"]), []), now or time.time(), p["dist_pct"], C.ETA_MIN_SPEED)
+        p["storm"] = factor > 1
+    cross = [p for p in pos if p["margin_type"] == "cross" and p["value"] > 0]
+    # betas for the ten biggest cross positions; the rest count as moving 1:1 with BTC (saves API weight)
+    betas = {p["coin"]: mkt.beta(p["coin"]) for p in sorted(cross, key=lambda q: -q["value"])[:10]} if mkt else {}
+    if len(cross) > 1 and cross[0].get("dist_pct") is not None:
+        free = cross[0]["dist_pct"] / 100 * cross[0]["value"]
+        a["account"]["market"] = edge.market_dist(free, cross, betas)
+    for p in pos:
+        if p["level"] == "safe":
+            p["fix"] = None
+            continue
+        target = w["danger"] if p["level"] == "critical" else w["warn"]   # one level up first
+        f = fix_for(p, target)
+        if f and p in cross and len(cross) > 1 and mkt:
+            plan = edge.plan_fix(pos, p, target, mkt.mm, betas)
+            if plan:
+                f.update(plan)
+        p["fix"] = f
+    return a
+
+
 def short(addr, label=""):
     return label or (addr[:6] + "…" + addr[-4:])
 
 
-def check(store, fetch_state, now=None, factor=1.0):
+def check(store, fetch_state, now=None, factor=1.0, mkt=None):
     """Returns (messages, critical_events). messages: [(chat_id, text, card_or_None)].
     critical_events: [(address, position_dict)] for positions currently critical."""
     now = now or time.time()
@@ -53,12 +88,7 @@ def check(store, fetch_state, now=None, factor=1.0):
             chat, name = w["chat_id"], short(addr, w["label"])
             a = assess(state, w["warn"] * factor, w["danger"] * factor, w["critical"] * factor,
                        C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
-            for p in a["positions"]:
-                h = _HIST.setdefault((addr, p["coin"]), [])
-                p["eta"] = eta_for(h, now, p["dist_pct"], C.ETA_MIN_SPEED)
-                p["fix"] = (fix_for(p, w["danger"] if p["level"] == "critical" else w["warn"])  # one level up first
-                            if p["level"] != "safe" else None)
-                p["storm"] = factor > 1
+            enrich(a, w, mkt, addr, now, factor)
             items = [(p["coin"], p, False) for p in a["positions"]]
             if a["positions"]:
                 items.append(("_acct", a["account"], True))
@@ -77,7 +107,11 @@ def check(store, fetch_state, now=None, factor=1.0):
                         head = {"warn": "🐕 Growl", "danger": "🐕 Bark", "critical": "🐕 BITE: LIQUIDATION CLOSE"}[cur]
                         if factor > 1:
                             head = "⛈ " + head
-                        msgs.append((chat, f"{head} · {name}\n{describe(it)}", {"kind": "alert", "pos": it, "wallet": name}))
+                        body = describe(it)
+                        ml = market_line(a["account"]) if it["margin_type"] == "cross" else ""
+                        if ml:
+                            body += "\n" + ml
+                        msgs.append((chat, f"{head} · {name}\n{body}", {"kind": "alert", "pos": it, "wallet": name}))
                 elif worse(prev, cur):
                     rel = _released_level(it, w, is_acct)
                     # rel is the level under looser thresholds (never better than cur);
@@ -99,13 +133,15 @@ def check(store, fetch_state, now=None, factor=1.0):
     return msgs, crit
 
 
-def status_text(state, w, addr):
-    a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
+def status_text(state, w, addr, mkt=None):
+    a = enrich(assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL), w, mkt)
     name = short(addr, w.get("label", ""))
     if not a["positions"]:
         return f"{name}: no open perp positions. Account value ${a['account']['value']:,.0f}."
     acct = a["account"]
     lines = [f"{name} · account ${acct['value']:,.0f} · margin used {acct['ratio_pct']:.0f}% {ICON[acct['level']]}"]
+    if market_line(acct):
+        lines.append(market_line(acct))
     lines += [describe(p) for p in a["positions"][:15]]
     if len(a["positions"]) > 15:
         lines.append(f"…and {len(a['positions']) - 15} more")

@@ -18,7 +18,9 @@ import requests
 
 from . import config as C
 from . import cards
-from .monitor import check, short, status_text
+from .monitor import check, enrich, short, status_text
+from . import edge
+from .risk import market_line
 from . import tgformat
 from . import emoji
 from .liqfeed import Feed
@@ -29,6 +31,13 @@ from .store import Store
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
 ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
 _S = requests.Session()
+
+
+def info(payload):
+    return _S.post(C.API_URL + "/info", json=payload, timeout=15).json()
+
+
+MKT = edge.Market(info)
 
 
 def fetch_state(address):
@@ -52,6 +61,7 @@ HELP = """🛡  <b>C E R B E R U S</b>
 <pre>/status          positions now
 /list            wallets on guard
 /levels 15 8 4   set your alerts
+/test ETH long 20x  wick test
 /unwatch name    stop guarding</pre>
 
 <code>checks every 20s · a warning, not insurance</code>"""
@@ -358,9 +368,51 @@ class Bot:
         a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
         if not a["positions"]:
             return self.send(chat, status_text(state, w, w["address"]), ALERT_KB)
+        enrich(a, w, MKT)
+        cap = tgformat.status_caption(a["account"], a["positions"], name)
+        extra = [x for x in [market_line(a["account"])] + [edge.fix_text(p["fix"]) if p.get("fix") and "cut" in p["fix"] else ""
+                                                          for p in a["positions"][:1]] if x]
+        if extra:
+            cap += "\n\n" + "\n".join(tgformat._e(x) for x in extra)
         self.send_card(chat, cards.status_card(a["account"], a["positions"], name, uk_time()),
-                       tgformat.status_caption(a["account"], a["positions"], name), ALERT_KB,
+                       cap, ALERT_KB,
                        cards.status_tag(a["account"], a["positions"]), html=True)
+
+    def wick_test(self, chat, args):
+        """/test ETH long 20x — would this trade have survived the last 30 days of wicks?"""
+        usage = "Try: /test ETH long 20x"
+        coin = side = None
+        lev = None
+        for a in args:
+            al = a.lower().rstrip("x")
+            if a.lower() in ("long", "short"):
+                side = a.lower()
+            elif al.replace(".", "", 1).isdigit():
+                lev = float(al)
+            elif coin is None:
+                coin = a.upper()
+        if not coin or not lev:
+            return self.send(chat, usage)
+        side = side or "long"
+        mx = MKT.max_lev(coin)
+        if coin not in MKT._meta[1]:
+            return self.send(chat, f"I can't find {coin} on Hyperliquid. {usage}")
+        if not 1 <= lev <= mx:
+            return self.send(chat, f"{coin} goes up to {mx:g}x on Hyperliquid.")
+        cs = MKT.candles(coin, days=30)
+        if len(cs) < 48:
+            return self.send(chat, "Couldn't get enough price history just now. Try again in a minute.")
+        r = edge.wick_test(cs, side, lev, MKT.mm(coin), 24, mx)
+        verdict = ("🟢 Survived every 24h hold" if r["rate"] == 0 else
+                   f"{'🔴' if r['rate'] > 0.25 else '🟠' if r['rate'] > 0.05 else '🟡'} Liquidated in {r['rate'] * 100:.0f}% of 24h holds")
+        safe = (f"Survives 95% of holds at <b>{r['safe_lev']}x</b> or less" if r["safe_lev"] >= 1
+                else "Even 1x got caught in 5%+ of holds")
+        txt = (f"🛡  <b>Wick test · {coin} {side} {lev:g}x</b>\n"
+               f"<i>Every hour of the last 30 days as an entry, held for 24h</i>\n\n"
+               f"{verdict}\n"
+               f"Worst 24h wick against you: <b>{r['worst_pct']:.1f}%</b>\n"
+               f"{safe}")
+        return self.send(chat, txt, BACK_KB, html=True)
 
     def muted(self, chat):
         with self.lock:
@@ -418,6 +470,8 @@ class Bot:
                 self.store.set_levels(chat, a, b, c)
                 self.store.put(f"levels:{chat}", f"{a:g},{b:g},{c:g}")
                 return self.send(chat, f"Alerts set at {a:g}% / {b:g}% / {c:g}% from liquidation.", BACK_KB)
+            if cmd == "/test":
+                return self.wick_test(chat, args)
             if cmd == "/emojipack":
                 if not C.OWNER_CHAT_ID:
                     return self.send(chat, f"Your Telegram id is <code>{chat}</code>. Set it as CERB_OWNER_CHAT_ID on Render, then send /emojipack again.", html=True)
@@ -501,6 +555,7 @@ class Bot:
                 {"command": "status", "description": "Your positions and distance to liquidation"},
                 {"command": "list", "description": "Wallets I'm guarding"},
                 {"command": "levels", "description": "Alert levels: presets, or /levels 15 8 4"},
+                {"command": "test", "description": "Wick test a trade: /test ETH long 20x"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
             _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid. Growl at 15%, bark at 8%, bite at 4%. No keys needed."}, timeout=15)
@@ -570,7 +625,7 @@ class Bot:
             storm = self.feed.storm()
             try:
                 with self.lock:
-                    msgs, crit = check(self.store, fetch_state, factor=C.STORM_FACTOR if storm else 1.0)
+                    msgs, crit = check(self.store, fetch_state, factor=C.STORM_FACTOR if storm else 1.0, mkt=MKT)
                 self.deliver(msgs)
                 for addr, pos in crit:
                     with self.lock:

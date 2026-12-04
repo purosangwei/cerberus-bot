@@ -133,6 +133,9 @@ def _fix_line(p):
     f = p.get("fix")
     if not f:
         return ""
+    if "cut" in f:
+        from .edge import fix_text
+        return fix_text(f).replace("🩹 ", "")
     return f"Fix: add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
 
 

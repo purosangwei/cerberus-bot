@@ -100,10 +100,25 @@ def describe(pos):
            f"mark {fmt_px(pos['mark'])}, liq {fmt_px(pos['liq'])} ({d}), PnL {pos['pnl']:+,.0f}")
     if pos.get("eta"):
         out += f"\n⏱ Closing {pos['eta']['speed']:.1f}%/min · liquidation in {fmt_eta(pos['eta']['eta_min'])}"
+    if pos.get("swing") and pos["dist_pct"] is not None and pos["dist_pct"] <= 100:
+        n = pos["dist_pct"] / pos["swing"]
+        out += (f"\n〰 A normal 2h swing on {pos['coin']} is {pos['swing']:.1f}% · "
+                + ("one swing reaches your liquidation" if n <= 1 else f"you're {n:.1f} swings away"))
     if pos.get("fix"):
         f = pos["fix"]
-        out += f"\n🩹 Add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
+        if "cut" in f:
+            from .edge import fix_text
+            out += "\n" + fix_text(f)
+        else:
+            out += f"\n🩹 Add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
     return out
+
+
+def market_line(account):
+    m = (account or {}).get("market")
+    if not m or m[0] is None or m[0] > 30:   # beyond that it is noise
+        return ""
+    return f"🌐 A {m[0]:.1f}% BTC {m[1]} (alts following) liquidates the whole account"
 
 
 def fix_for(pos, target):
