@@ -7,6 +7,65 @@ from . import edge
 
 RELEASE = 1.25   # hysteresis: a position must clear its level's threshold by 25% before "recovered"
 _HIST = {}        # (address, coin) -> [(t, dist_pct)] for closing speed / ETA
+_NEXT = {}        # address -> when it's next due a real check
+_LAST = {}        # address -> (time of last real check, [(coin, side, liq_px)], warn threshold)
+
+
+def interval_for(dist, warn, storm=False):
+    """Seconds until a wallet's next real check. Between checks its distance is re-estimated from live prices."""
+    if dist is None:
+        return 300                            # no positions
+    if dist <= warn / 2:
+        return 5
+    if dist <= warn:
+        return 10
+    if dist <= 2 * warn:
+        return 15 if storm else 30
+    if dist <= 3 * warn:
+        return 30 if storm else 60
+    return 90 if storm else 180
+
+
+def estimate(addr, mids):
+    """Closest distance to liquidation now, from the last known liquidation prices and live mids."""
+    last = _LAST.get(addr)
+    if not last or not last[1]:
+        return None
+    best = None
+    for coin, side, liq in last[1]:
+        px = mids.get(coin) if mids else None
+        if not px or not liq:
+            continue
+        d = max(0.0, (px - liq) / px * 100 if side == "long" else (liq - px) / px * 100)
+        best = d if best is None else min(best, d)
+    return best
+
+
+def due(store, now, budget, mids=None, storm=False):
+    """Addresses due a real check now, most at-risk first, at most `budget` of them. A wallet comes due early
+    when live prices say it has moved closer to liquidation than its schedule assumed."""
+    addrs = {w["address"] for w in store.watches()}
+    for a in [a for a in _NEXT if a not in addrs]:
+        _NEXT.pop(a, None); _LAST.pop(a, None)
+    ready = []
+    for a in addrs:
+        last = _LAST.get(a)
+        if last is None:     # never checked (new, or just restarted): right behind wallets in real danger
+            ready.append((8.0, 0.0, a)); continue
+        est = estimate(a, mids)
+        nxt = _NEXT.get(a, 0)
+        if est is not None:
+            nxt = min(nxt, last[0] + interval_for(est, last[2], storm))
+        if nxt <= now:
+            # closest to liquidation first (to the nearest 1%), then whoever has waited longest
+            ready.append((round(est) if est is not None else 1e9, last[0], a))
+    # 70% of the budget to the most at-risk, 30% to whoever has waited longest, so nobody starves in a rush
+    ready.sort()
+    n_risk = max(1, int(budget * 0.7 + 0.5)) if budget > 1 else budget
+    pick = [a for _, _, a in ready[:n_risk]]
+    rest = sorted(ready[n_risk:], key=lambda r: r[1])
+    pick += [a for _, _, a in rest[:budget - len(pick)]]
+    return pick
 
 
 def _released_level(item, w, is_acct):
@@ -70,20 +129,28 @@ def short(addr, label=""):
     return label or (addr[:6] + "…" + addr[-4:])
 
 
-def check(store, fetch_state, now=None, factor=1.0, mkt=None):
+def check(store, fetch_state, now=None, factor=1.0, mkt=None, only=None):
     """Returns (messages, critical_events). messages: [(chat_id, text, card_or_None)].
     critical_events: [(address, position_dict)] for positions currently critical."""
     now = now or time.time()
     msgs, crit = [], []
     by_addr = {}
     for w in store.watches():
-        by_addr.setdefault(w["address"], []).append(w)
+        if only is None or w["address"] in only:
+            by_addr.setdefault(w["address"], []).append(w)
     for addr, ws in by_addr.items():
         try:
             state = fetch_state(addr)
-        except Exception as e:  # network hiccup: try again next cycle
+        except Exception as e:  # network hiccup: try again shortly
+            _NEXT[addr] = now + 15
             continue
         _record(addr, state, now)
+        raw = assess(state, 0, 0, 0, 100, 100, 100)["positions"]
+        ds = [p["dist_pct"] for p in raw if p["dist_pct"] is not None]
+        closest = min(ds) if ds else (999.0 if raw else None)
+        warn = max(w["warn"] for w in ws) * factor
+        _LAST[addr] = (now, [(p["coin"], p["side"], p["liq"]) for p in raw if p["liq"]], warn)
+        _NEXT[addr] = now + interval_for(closest, warn, factor > 1)
         for w in ws:
             chat, name = w["chat_id"], short(addr, w["label"])
             a = assess(state, w["warn"] * factor, w["danger"] * factor, w["critical"] * factor,

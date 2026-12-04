@@ -669,24 +669,54 @@ class Bot:
                 traceback.print_exc()
 
     def monitor_loop(self):
+        """Each wallet on its own schedule (5 s near liquidation, up to 2 min when flat), fetched in parallel
+        outside the lock, within a fixed budget of Hyperliquid calls. Backs off if Hyperliquid says slow down."""
+        from concurrent.futures import ThreadPoolExecutor
+        from . import monitor as M
+        pool = ThreadPoolExecutor(C.FETCH_THREADS)
+        pause_until = 0.0
         while True:
+            t0 = time.time()
             storm = self.feed.storm()
             try:
-                with self.lock:
-                    msgs, crit = check(self.store, fetch_state, factor=C.STORM_FACTOR if storm else 1.0, mkt=MKT)
-                self.deliver(msgs)
-                for addr, pos in crit:
+                if t0 >= pause_until:
+                    budget = max(1, int(C.MONITOR_FETCH_PER_MIN * C.TICK_SEC / 60))
                     with self.lock:
+                        addrs = M.due(self.store, t0, budget, mids=dict(self.feed.mids), storm=storm)
+                    states, limited = {}, False
+
+                    def get(a):
                         try:
-                            wd = float(fetch_state(addr).get("withdrawable") or 0)
-                        except Exception:
-                            wd = 0.0
-                        note = self.protector.maybe_act(addr, pos, wd)
-                    if note and C.OWNER_CHAT_ID:
-                        self.send(C.OWNER_CHAT_ID, note)
+                            return a, fetch_state(a), None
+                        except Exception as e:
+                            return a, None, e
+                    for a, st, err in pool.map(get, addrs):
+                        if st is not None:
+                            states[a] = st
+                        elif err is not None and "429" in str(err):
+                            limited = True
+                    if limited:
+                        pause_until = time.time() + 15
+                        print("monitor: Hyperliquid rate limit, pausing 15 s", flush=True)
+
+                    def cached(a):
+                        if a not in states:
+                            raise RuntimeError("not fetched")
+                        return states[a]
+                    if states:
+                        with self.lock:
+                            msgs, crit = check(self.store, cached, factor=C.STORM_FACTOR if storm else 1.0, mkt=MKT,
+                                               only=set(states))
+                        self.deliver(msgs)
+                        for addr, pos in crit:
+                            wd = float(states[addr].get("withdrawable") or 0)
+                            with self.lock:
+                                note = self.protector.maybe_act(addr, pos, wd)
+                            if note and C.OWNER_CHAT_ID:
+                                self.send(C.OWNER_CHAT_ID, note)
             except Exception:
                 traceback.print_exc()
-            time.sleep(C.STORM_POLL_SEC if storm else C.POLL_SEC)
+            time.sleep(max(0.2, C.TICK_SEC - (time.time() - t0)))
 
     def run(self):
         if not C.TELEGRAM_BOT_TOKEN:

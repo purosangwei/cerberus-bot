@@ -14,6 +14,9 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 OWNER_CHAT_ID = os.environ.get("CERB_OWNER_CHAT_ID", "")   # only this chat can use auto-protect
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(__file__), "..", "data"))
 POLL_SEC = _f("POLL_SEC", 20)
+TICK_SEC = _f("TICK_SEC", 2.5)                              # the monitor wakes this often; each wallet has its own schedule
+MONITOR_FETCH_PER_MIN = _f("MONITOR_FETCH_PER_MIN", 300)    # real wallet checks a minute (weight 2 each); users come before the feed
+FETCH_THREADS = int(_f("FETCH_THREADS", 8))
 
 # default alert levels: distance from mark price to liquidation price, in %
 WARN_PCT = _f("WARN_PCT", 15)
@@ -43,7 +46,7 @@ FEED_CHAT = os.environ.get("CERB_FEED_CHAT", "")          # channel/group id or 
 FEED_POST_MIN_USD = _f("FEED_POST_MIN_USD", 250_000)       # post liquidations at least this big
 FEED_POST_GAP_SEC = _f("FEED_POST_GAP_SEC", 20)            # at most one post every N seconds (biggest waiting goes first)
 FEED_CHECK_MIN_USD = _f("FEED_CHECK_MIN_USD", 25_000)      # taker orders at least this big get checked
-FEED_CHECKS_PER_MIN = int(_f("FEED_CHECKS_PER_MIN", 30))   # Hyperliquid info calls per minute for the feed
+FEED_CHECKS_PER_MIN = int(_f("FEED_CHECKS_PER_MIN", 20))   # Hyperliquid info calls per minute for the feed
 FEED_COINS = int(_f("FEED_COINS", 30))                     # busiest markets to watch
 STORM_BTC_5M = _f("STORM_BTC_5M", 1.2)                     # % move that turns storm mode on
 STORM_BTC_15M = _f("STORM_BTC_15M", 2.5)
