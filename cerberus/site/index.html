@@ -96,8 +96,9 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
 .wick-head h2 { font-size: 30px; font-weight: 400; }
 .wick-head p { color: var(--muted); margin-top: 6px; max-width: 52ch; }
 .wick-head { margin-bottom: 18px; }
-.gf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 10px; margin: 0 -18px; }
-.gf-cell.c2 { grid-column: span 2; }
+.wick-body { max-width: 860px; }
+.gf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin: 0 -18px; }
+.gf-cell.c2 { grid-column: auto; }
 .gf-cell { --mx: 50%; --my: 50%; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0;
   padding: 16px 18px; border-radius: 16px; cursor: text; border: 1px solid transparent; background: transparent;
   transition: border-color .25s ease, box-shadow .3s ease; }
@@ -110,7 +111,7 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
 .gf-cell.out { cursor: default; }
 .gf-lbl { font-size: 13px; font-weight: 300; color: var(--muted); }
 .gf-hint { font-size: 12.5px; font-weight: 300; color: var(--faint); }
-.gf-row { display: flex; align-items: baseline; gap: 3px; min-width: 0; }
+.gf-row { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
 .gf-u { font-size: clamp(24px, 2.6vw, 30px); font-weight: 200; color: var(--faint); }
 .gf-val { font: inherit; font-size: clamp(24px, 2.6vw, 30px); font-weight: 200; line-height: 1.2; color: var(--fg); background: transparent; border: 0; outline: none;
   padding: 0; margin: 0; width: 100%; min-width: 0; border-radius: 0; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; -moz-appearance: textfield; }
@@ -124,14 +125,15 @@ select.gf-val option { background: #0a2530; color: var(--fg); font-size: 15px; }
 .gf-tog button.gf-val[aria-pressed="true"] { color: var(--fg); text-shadow: 0 0 18px rgba(var(--accent-rgb), .55); }
 .gf-out .v { font-size: clamp(26px, 2.8vw, 34px); font-weight: 200; font-variant-numeric: tabular-nums; color: var(--fg); }
 .gf-out .v.bad { color: var(--bite); } .gf-out .v.warn { color: var(--growl); } .gf-out .v.good { color: var(--mint); }
-.gf-outs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; margin: 10px -18px 0; }
+.gf-outs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin: 10px -18px 0; }
+select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
+.wick-foot { display: flex; align-items: baseline; gap: 18px; margin-top: 14px; color: var(--muted); font-size: 15px; font-weight: 300; min-height: 1.5em; }
 .gf-cell.pulse { animation: gf-pulse .9s ease-out; }
 @keyframes gf-pulse { 0% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35), 0 0 36px -10px rgba(var(--accent-rgb), .55); } 100% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0), 0 0 36px -10px rgba(var(--accent-rgb), 0); } }
-.wick-go { justify-content: flex-end; }
 .wick-link { color: var(--mint); font-size: 15px; font-weight: 400; text-decoration: underline; text-decoration-color: rgba(151,252,228,.35); text-underline-offset: 5px; }
 .wick-link:hover { text-decoration-color: var(--mint); }
-@media (max-width: 760px) { .gf-cell.c2 { grid-column: span 3; } .gf-outs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .gf-grid { grid-template-columns: 1fr; margin: 0 -14px; } .gf-cell.c2 { grid-column: auto; } .gf-cell { padding: 14px; } .gf-outs { margin: 10px -14px 0; } }
+@media (max-width: 760px) { .gf-grid, .gf-outs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .gf-grid { grid-template-columns: 1fr 1fr; margin: 0 -14px; } .gf-grid > :first-child { grid-column: 1 / -1; } .gf-cell { padding: 14px; } .gf-outs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px -14px 0; } .gf-out .v { font-size: 24px; } .wick-foot { flex-direction: column; gap: 6px; } }
 
 /* ticker */
 .ticker { border-bottom: 1px solid var(--line); overflow: hidden; background: rgba(4,18,26,.55); font-size: 14px; white-space: nowrap;
@@ -222,6 +224,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       <h2 id="wickTitle">Wick test</h2>
       <p>Would your trade have survived the last 30 days? Every hour is an entry, held for 24 hours.</p>
     </div>
+    <div class="wick-body">
     <form class="gf-grid" id="wickForm" autocomplete="off" novalidate>
       <label class="gf-cell c2"><span class="gf-lbl">Coin</span>
         <select class="gf-val" id="wCoin"><option>ETH</option></select></label>
@@ -239,8 +242,9 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
         <div class="gf-cell out gf-out"><span class="gf-lbl">Wicked out</span><span class="v" id="oRate">–</span><span class="gf-hint">of 24h holds</span></div>
         <div class="gf-cell out gf-out"><span class="gf-lbl">Worst wick</span><span class="v" id="oWorst">–</span><span class="gf-hint">against you in 24h</span></div>
         <div class="gf-cell out gf-out"><span class="gf-lbl">Safe up to</span><span class="v" id="oSafe">–</span><span class="gf-hint">survived 95% of holds</span></div>
-        <div class="gf-cell out gf-out wick-go"><span class="gf-lbl" id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/CerberusShieldBot">Guard the real thing</a></div>
       </div>
+      <div class="wick-foot"><span id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/CerberusShieldBot">Guard the real thing</a></div>
+    </div>
     </div>
   </section>
 
@@ -322,7 +326,12 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     document.querySelectorAll(".gf-cell").forEach(c => c.addEventListener("pointermove", e => {
       const r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px");
     }));
-    const hug = el => el.style.width = "calc(" + Math.max(1, (el.value || "").length) + "ch + 3px)";
+    const ctx = document.createElement("canvas").getContext("2d");
+    const hug = el => { const cs = getComputedStyle(el); ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      el.style.width = Math.ceil(ctx.measureText(el.value || "0").width) + "px"; };
+    const hugSel = () => { const cs = getComputedStyle(sel); ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      sel.style.width = Math.ceil(ctx.measureText(sel.value || "ETH").width + 30) + "px"; };
+    document.fonts && document.fonts.ready.then(() => { hug(lev); hugSel(); });
     hug(lev);
     side.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
       side.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b ? "true" : "false")); later();
@@ -357,12 +366,13 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       } catch (e) { if (my === seq) $("oMsg").textContent = "Couldn't reach the server."; }
     }
     lev.addEventListener("input", () => { hug(lev); later(); });
-    sel.addEventListener("change", run);
+    sel.addEventListener("change", () => { hugSel(); run(); });
     fetch("/api/coins").then(r => r.json()).then(list => {
       const top = ["BTC", "ETH", "SOL", "HYPE", "XRP", "DOGE"];
       list.forEach(c => max[c.coin] = c.max);
       const names = top.filter(c => max[c]).concat(list.map(c => c.coin).filter(c => !top.includes(c)));
       sel.innerHTML = names.map(c => `<option${c === "ETH" ? " selected" : ""}>${c}</option>`).join("");
+      hugSel();
       run();
     }).catch(run);
   })();
