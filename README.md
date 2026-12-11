@@ -103,3 +103,11 @@ Animated emoji: `python3 tools/make_emoji.py` redraws `cerberus/assets/emoji/*.w
 - **Website:** the bot's web server serves the landing page at `/` with live stats from `/api/stats` (no wallet addresses). Set `CERB_CA` to show the contract address.
 
 Tests: `python tests/test_cerberus.py` (18 checks) and `python tests/test_telegram.py` (20 checks) run offline; `python tests/test_feed.py` needs the network.
+
+## Auto-save (owner-only until public)
+At 🔴 Bite, Cerberus closes part of the position through a Hyperliquid API (agent) wallet the user approves at app-cerber.us/link.
+- Agent wallets can trade but never withdraw. The only order sent is a reduce-only IOC close (`market_close`).
+- Agent keys are AES-GCM encrypted with `CERB_VAULT_KEY` (server env only). Lose that key = every user re-approves.
+- Amount: Cerberus's cheapest fix for that coin, capped at the user's max (default 50%). 5 min cooldown per coin, 4 a day.
+- `CERB_AUTOSAVE`: off | owner | on. Owner commands: `/autosave kill`, `/autosave unkill`.
+- User commands: `/autosave [wallet]`, `on`, `off`, `max 50`, `forget`.

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cerberus · Auto-save</title>
+<link rel="icon" href="/assets/profile.png">
+<style>
+@font-face { font-family: Oxanium; src: url(/assets/Oxanium.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root { --abyss:#04121a; --line:rgba(151,252,228,.12); --fg:#eaf8f6; --muted:#93bcc2; --faint:#5f8e96; --mint:#97fce4; --bite:#ff4d5e; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Oxanium, ui-sans-serif, system-ui, sans-serif; font-weight: 300; color: var(--fg); min-height: 100vh;
+  background: radial-gradient(90% 60% at 50% 0%, rgba(20,64,77,.85), rgba(10,37,48,.5) 45%, transparent 75%), var(--abyss);
+  display: grid; place-items: center; padding: 32px 22px; -webkit-font-smoothing: antialiased; line-height: 1.5; }
+main { width: 100%; max-width: 460px; }
+.mark { width: 54px; height: 58px; margin-bottom: 26px; }
+.mark circle { animation: beat 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mark circle:nth-child(3) { animation-delay: .33s } .mark circle:nth-child(4) { animation-delay: .66s }
+@keyframes beat { 0%,60%,100% { transform: scale(1) } 20% { transform: scale(1.3) } }
+h1 { font-weight: 300; font-size: 34px; line-height: 1.15; }
+.who { color: var(--muted); margin-top: 8px; font-size: 16px; }
+.who b { color: var(--fg); font-weight: 400; }
+ul { list-style: none; margin: 30px 0; border-top: 1px solid var(--line); }
+li { padding: 13px 0; border-bottom: 1px solid var(--line); display: flex; gap: 14px; color: var(--muted); font-size: 15px; }
+li i { font-style: normal; color: var(--mint); width: 18px; flex: none; }
+button { font: inherit; font-weight: 500; font-size: 16px; color: #04201b; background: var(--mint); border: 0; border-radius: 999px;
+  padding: 14px 26px; cursor: pointer; transition: box-shadow .2s, filter .2s; }
+button:hover { box-shadow: 0 0 34px -6px rgba(151,252,228,.6); }
+button:disabled { filter: grayscale(.6) brightness(.7); cursor: default; box-shadow: none; }
+#msg { margin-top: 18px; min-height: 24px; font-size: 15px; color: var(--muted); }
+#msg.bad { color: #ffb3ba; } #msg.good { color: var(--mint); }
+.lnk { font: inherit; font-weight: 300; font-size: 14px; color: var(--faint); background: none; padding: 0; margin-left: 18px;
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line); }
+.lnk:hover { color: var(--fg); box-shadow: none; }
+.fine { margin-top: 34px; font-size: 13px; color: var(--faint); }
+@media (prefers-reduced-motion: reduce) { .mark circle { animation: none } }
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" viewBox="0 0 100 108" aria-hidden="true"><path d="M50 6 L90 21 V50 C90 76 72 92 50 102 C28 92 10 76 10 50 V21 Z" fill="none" stroke="#97fce4" stroke-width="7" stroke-linejoin="round"/>
+    <circle cx="31" cy="50" r="8" fill="#f5c84b"/><circle cx="50" cy="42" r="8" fill="#ff8a3d"/><circle cx="69" cy="50" r="8" fill="#ff4d5e"/></svg>
+  <h1>Turn on auto-save</h1>
+  <p class="who" id="who">Checking your link…</p>
+  <ul>
+    <li><i>✓</i>At 🔴 Bite, Cerberus closes just enough of the position to pull you back.</li>
+    <li><i>✓</i>Reduce-only. It never opens or adds to a trade.</li>
+    <li><i>✓</i>It can't withdraw or move your funds. Hyperliquid API wallets can't.</li>
+    <li><i>✓</i>Undo any time: /autosave forget, or remove "cerberus" in Hyperliquid › API.</li>
+  </ul>
+  <div><button id="go" disabled>Approve in wallet</button><button class="lnk" id="copy" hidden>Copy link</button></div>
+  <p id="msg" aria-live="polite"></p>
+  <p class="fine">You'll sign one message. It costs no gas.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const t = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+const short = a => a.slice(0, 6) + "…" + a.slice(-4);
+let info = null;
+function say(text, cls) { $("msg").textContent = text; $("msg").className = cls || ""; }
+
+fetch("/api/link?t=" + encodeURIComponent(t)).then(r => r.json()).then(d => {
+  if (d.error) { $("who").textContent = d.error; return; }
+  info = d;
+  $("who").innerHTML = "For <b>" + short(d.address) + "</b>. Approve from that wallet.";
+  if (!window.ethereum) {
+    say("No wallet found here. On your phone, open this link in your wallet app's browser (MetaMask, Rabby).");
+    $("copy").hidden = false;
+  } else {
+    $("go").disabled = false;
+  }
+}).catch(() => { $("who").textContent = "Couldn't reach Cerberus. Refresh to try again."; });
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(location.href); say("Link copied. Paste it into your wallet's browser."); }
+  catch (e) { say("Copy the address bar and paste it into your wallet's browser."); }
+};
+
+$("go").onclick = async () => {
+  const eth = window.ethereum;
+  $("go").disabled = true;
+  try {
+    const [acct] = await eth.request({ method: "eth_requestAccounts" });
+    if (!acct || acct.toLowerCase() !== info.address) {
+      say("Your wallet is on " + (acct ? short(acct) : "no account") + ". Switch to " + short(info.address) + " and try again.", "bad");
+      $("go").disabled = false; return;
+    }
+    const chainHex = await eth.request({ method: "eth_chainId" });
+    const nonce = Date.now();
+    const action = { type: "approveAgent", agentAddress: info.agent, agentName: info.name, nonce,
+                     signatureChainId: chainHex, hyperliquidChain: info.chain };
+    const typed = {
+      domain: { name: "HyperliquidSignTransaction", version: "1", chainId: parseInt(chainHex, 16),
+                verifyingContract: "0x0000000000000000000000000000000000000000" },
+      types: {
+        EIP712Domain: [{ name: "name", type: "string" }, { name: "version", type: "string" },
+                       { name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" }],
+        "HyperliquidTransaction:ApproveAgent": [{ name: "hyperliquidChain", type: "string" }, { name: "agentAddress", type: "address" },
+                                                { name: "agentName", type: "string" }, { name: "nonce", type: "uint64" }]
+      },
+      primaryType: "HyperliquidTransaction:ApproveAgent",
+      message: { hyperliquidChain: info.chain, agentAddress: info.agent, agentName: info.name, nonce }
+    };
+    say("Check your wallet…");
+    const sig = await eth.request({ method: "eth_signTypedData_v4", params: [acct, JSON.stringify(typed)] });
+    const r = "0x" + sig.slice(2, 66), s = "0x" + sig.slice(66, 130);
+    let v = parseInt(sig.slice(130, 132), 16); if (v < 27) v += 27;
+    say("Approving on Hyperliquid…");
+    const res = await fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ t, action, nonce, signature: { r, s, v } }) }).then(x => x.json());
+    if (res.ok) { say("Done. Auto-save is on. You can close this page and head back to Telegram.", "good"); $("go").hidden = true; }
+    else { say(res.error || "That didn't work. Try again.", "bad"); $("go").disabled = false; }
+  } catch (e) {
+    say(e && e.code === 4001 ? "You cancelled it. Nothing was approved." : "That didn't work: " + (e.message || e), "bad");
+    $("go").disabled = false;
+  }
+};
+</script>
+</body>
+</html>

@@ -26,6 +26,7 @@ from . import emoji
 from .liqfeed import Feed
 from .risk import assess
 from .protect import Protector
+from . import autosave as AS
 from .store import Store
 
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
@@ -170,6 +171,17 @@ def _health_server(port, bot=None):
                 if path in ("/", "/index.html"):
                     with open(os.path.join(SITE, "index.html"), "rb") as f:
                         return self._send(200, f.read(), _TYPES[".html"], "public, max-age=60")
+                if path == "/link":
+                    with open(os.path.join(SITE, "link.html"), "rb") as f:
+                        return self._send(200, f.read(), _TYPES[".html"])
+                if path == "/api/link":
+                    from urllib.parse import parse_qs
+                    t = parse_qs(self.path.partition("?")[2]).get("t", [""])[0]
+                    tok = bot.saver.read_token(t) if bot and AS._vault() and AS.ENABLED != "off" else None
+                    if not tok:
+                        return self._send(400, json.dumps({"error": "This link has expired. Send /autosave in the bot for a new one."}).encode(), _TYPES[".json"])
+                    return self._send(200, json.dumps({"address": tok["address"], "agent": tok["agent"], "name": tok["name"],
+                                                       "chain": "Testnet" if C.NETWORK == "testnet" else "Mainnet"}).encode(), _TYPES[".json"])
                 if path == "/api/stats":
                     st = bot.feed.snapshot() if bot else {}
                     st.update(bot=(bot.username if bot else ""), ca=C.SITE_CA, chain=C.SITE_CHAIN)
@@ -221,6 +233,23 @@ def _health_server(port, bot=None):
                 traceback.print_exc()
                 return self._send(500, b"error", "text/plain")
 
+        def do_POST(self):
+            path = self.path.split("?", 1)[0]
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if path != "/api/link" or not bot or n > 4096:
+                    return self._send(404, b"not found", "text/plain")
+                d = json.loads(self.rfile.read(n) or b"{}")
+                with bot.lock:
+                    code, body, chat = bot.saver.finish_link(str(d.get("t", "")), d.get("action"), d.get("signature") or {}, d.get("nonce"))
+                if chat:
+                    bot.send(chat, "🟢 <b>Auto-save is on.</b> If a position hits 🔴 Bite, Cerberus will close just enough "
+                                   "of it to pull you back. /autosave to change or stop.", html=True)
+                return self._send(code, json.dumps(body).encode(), _TYPES[".json"])
+            except Exception:
+                traceback.print_exc()
+                return self._send(500, json.dumps({"error": "Something went wrong. Try the link again."}).encode(), _TYPES[".json"])
+
         def log_message(self, *a):
             pass
     ThreadingHTTPServer(("0.0.0.0", port), H).serve_forever()
@@ -231,6 +260,7 @@ class Bot:
         self.store = Store()
         self.lock = threading.Lock()
         self.protector = Protector(self.store)
+        self.saver = AS.AutoSave(self.store)
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
         self.post_queue, self.post_lock = [], threading.Lock()
         self.username = ""
@@ -533,20 +563,61 @@ class Bot:
                     return self.send(chat, "I don't know that one.", MAIN_KB)
                 threading.Thread(target=self.build_emoji, args=(chat, bool(args and args[0] == "force")), daemon=True).start()
                 return self.send(chat, "🛡  Building the emoji pack…")
-            if cmd == "/auto":
-                if not owner:
-                    return self.send(chat, "Auto-protect is only for the bot owner's own account.")
-                sub = (args[0].lower() if args else "status")
-                if sub in ("on", "off"):
-                    if sub == "on" and not C.ACCOUNT:
-                        return self.send(chat, "Set CERB_ACCOUNT (and CERB_AGENT_KEY to act for real) first.")
-                    self.store.put("auto", sub)
-                mode = "LIVE" if C.LIVE and self.protector.ex else "dry run"
-                return self.send(chat, f"Auto-protect is {self.store.get('auto', 'off')} ({mode}). On a 🔴 alert for "
-                                       f"{short(C.ACCOUNT.lower()) if C.ACCOUNT else 'your account'}, I cut {C.TRIM_PCT:g}% of that position"
-                                       f"{' or add $%g margin if isolated' % C.ADD_MARGIN_USD if C.ADD_MARGIN_USD else ''}. "
-                                       f"Max {C.MAX_ACTIONS_PER_DAY} actions a day, {C.ACTION_COOLDOWN_MIN:g} min apart per coin.")
+            if cmd in ("/autosave", "/auto"):
+                return self.autosave_cmd(chat, args, owner)
             return self.send(chat, "I don't know that one.", MAIN_KB)
+
+    def autosave_cmd(self, chat, args, owner):
+        sub = args[0].lower() if args else ""
+        if owner and sub in ("kill", "unkill"):
+            self.saver.killed = sub == "kill"
+            return self.send(chat, "🛑 Auto-save stopped for everyone." if self.saver.killed else "Auto-save running again.")
+        if not AS.available(chat):
+            return self.send(chat, "🛡 <b>Auto-save is coming soon.</b>\nWhen your position hits 🔴 Bite, Cerberus will close "
+                                   "just enough of it to pull you back from liquidation. You approve it once from your own "
+                                   "wallet, it can only ever reduce, and it can't withdraw a cent.", BACK_KB, html=True)
+        ws = self.store.watches(chat)
+        if not ws:
+            return self.send(chat, "Guard a wallet first: /watch 0xYourAddress", BACK_KB)
+        key = (args[1] if sub in ("on", "off", "max", "link", "forget") and len(args) > 1 else
+               (args[0] if sub not in ("on", "off", "max", "link", "forget") and args else "")).lower()
+        pick = [w for w in ws if not key or w["address"] == key or w["label"].lower() == key]
+        if len(pick) != 1:
+            names = ", ".join(short(w["address"], w["label"]) for w in ws)
+            return self.send(chat, f"Which wallet? /autosave <name>\nYours: {names}", BACK_KB)
+        w = pick[0]
+        addr, name = w["address"], short(w["address"], w["label"])
+        rule, ag = self.saver.rule(addr), self.saver.agent(addr)
+        linked = bool(ag and ag["approved"])
+        if sub == "max" and args[1:]:
+            try:
+                v = float(args[-1].rstrip("%"))
+                assert 5 <= v <= 100
+            except Exception:
+                return self.send(chat, "Use /autosave max 50 (between 5 and 100).")
+            self.saver.set(addr, max_pct=v)
+            return self.send(chat, f"Auto-save will close at most {v:g}% of a position at a time.")
+        if sub in ("on", "off") and linked:
+            self.saver.set(addr, on_=1 if sub == "on" else 0)
+            return self.send(chat, f"Auto-save {'on' if sub == 'on' else 'off'} for {name}.")
+        if sub == "forget":
+            self.saver.forget(addr)
+            return self.send(chat, f"Done. Cerberus deleted its key for {name}. To be thorough, remove the "
+                                   f"\"cerberus\" API wallet in Hyperliquid too (More › API).")
+        if linked and sub != "link":
+            on = rule and rule["on_"]
+            return self.send(chat, f"🛡 <b>Auto-save · {_html.escape(name)}</b>\n"
+                                   f"{'🟢 On' if on else '⚪ Off'} · closes up to {rule['max_pct']:g}% at 🔴 Bite · "
+                                   f"max {rule['per_day']} a day\n\n"
+                                   f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave forget",
+                             BACK_KB, html=True)
+        link = self.saver.start_link(chat, addr)
+        kb = {"inline_keyboard": [[{"text": "🔑  Approve in your wallet", "url": link}], [_b("◂  Menu", "menu")]]}
+        return self.send(chat, f"🛡 <b>Auto-save for {_html.escape(name)}</b>\n\n"
+                               "When a position hits 🔴 Bite, Cerberus closes just enough of it to pull you back.\n\n"
+                               "<blockquote>You approve a Cerberus API wallet from your own wallet. API wallets can only "
+                               "trade, never withdraw, and Cerberus only ever sends reduce-only orders.</blockquote>\n"
+                               "The link works for 30 minutes.", kb, html=True)
 
     def on_button(self, cq):
         chat = (cq.get("message") or {}).get("chat", {}).get("id")
@@ -720,6 +791,13 @@ class Bot:
                                 note = self.protector.maybe_act(addr, pos, wd)
                             if note and C.OWNER_CHAT_ID:
                                 self.send(C.OWNER_CHAT_ID, note)
+                            try:
+                                with self.lock:
+                                    saved = self.saver.maybe_save(addr, pos)
+                                if saved:
+                                    self.send(saved[0], saved[1], html=True)
+                            except Exception:
+                                traceback.print_exc()
             except Exception:
                 traceback.print_exc()
             time.sleep(max(0.2, C.TICK_SEC - (time.time() - t0)))

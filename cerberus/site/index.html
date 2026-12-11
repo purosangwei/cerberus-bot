@@ -150,6 +150,11 @@ select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
 .head p { color: var(--muted); margin-top: 4px; }
 .g strong { color: var(--growl); } .b strong { color: var(--bark); } .t strong { color: var(--bite); }
 
+.next { display: flex; align-items: baseline; gap: 18px; padding-bottom: 56px; }
+.next .soon { flex: none; font-size: 13px; color: var(--bite); border: 1px solid color-mix(in srgb, var(--bite) 40%, transparent); border-radius: 999px; padding: 3px 11px; }
+.next p { color: var(--muted); max-width: 70ch; }
+.next b { color: var(--fg); font-weight: 500; }
+@media (max-width: 860px) { .next { flex-direction: column; gap: 10px; } }
 .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; padding-top: 64px; padding-bottom: 64px; }
 .more h3 { font-size: 20px; font-weight: 500; }
 .more p { color: var(--muted); margin-top: 8px; max-width: 34ch; }
@@ -255,6 +260,11 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     <div><h3>How long you've got</h3><p>When price is closing in, alerts show the speed and the time left: closing 1.2% a minute, liquidation in about 6 minutes.</p></div>
     <div><h3>The cheapest way out</h3><p>Cerberus looks across all your positions and finds the smallest move that gets you safe. Cut ETH 30%, or add $480. It also tells you how big a market drop takes the whole account.</p></div>
     <div><h3>Wild coins warn earlier</h3><p>4% away means nothing on a coin that swings 10% an hour. Cerberus learns each coin's normal swing and warns you by that, not just a flat number.</p></div>
+  </section>
+
+  <section class="wrap next">
+    <span class="soon">Coming next</span>
+    <p><b>Auto-save.</b> At Bite, Cerberus closes just enough of the position to pull you back. You approve it once from your wallet, it only ever reduces, and it can't withdraw.</p>
   </section>
 
   <section class="wrap token" id="token" hidden>
