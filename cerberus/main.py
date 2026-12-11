@@ -64,6 +64,9 @@ HELP = """🛡  <b>C E R B E R U S</b>
 /test ETH long 20x  wick test
 /unwatch name    stop guarding</pre>
 
+<b>▸ Links</b>
+<a href="https://app-cerber.us">Website</a>  ·  <a href="https://x.com/cerberusApp">X</a>  ·  <a href="https://t.me/CerberusERC20">Chat</a>  ·  <a href="https://t.me/CerberusUnderworld">Live liqs</a>
+
 <code>checks every 20s · a warning, not insurance</code>"""
 
 
@@ -71,7 +74,7 @@ DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid positions.\n\n"
                "Send /watch with your wallet address. No keys, no sign-up.\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
                "Near liquidation it checks every 5 seconds. It's a warning, not insurance.\n\n"
-               "app-cerber.us")
+               "🌐 app-cerber.us\n𝕏 x.com/cerberusApp\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
 
 def _b(text, data, style=None):
     # style: "success" (green), "primary" (blue) or "danger" (red); none = Telegram's default grey

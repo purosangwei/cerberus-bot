@@ -161,6 +161,9 @@ select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
 .ca code { font-family: inherit; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
 .ca button { font: inherit; font-size: 14px; font-weight: 500; background: rgba(151,252,228,.1); color: var(--mint); border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 footer { border-top: 1px solid var(--line); }
+footer .links { display: flex; gap: 22px; width: 100%; }
+footer .links a { color: var(--muted); text-decoration: none; }
+footer .links a:hover { color: var(--mint); }
 footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); font-size: 14px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 
 @media (max-width: 860px) {
@@ -262,6 +265,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
 </main>
 
 <footer><div class="wrap">
+  <nav class="links"><a href="https://x.com/cerberusApp">X</a><a href="https://t.me/CerberusERC20">Chat</a><a href="https://t.me/CerberusUnderworld">Live liqs</a><a class="bot-link" href="https://t.me/CerberusShieldBot">Bot</a></nav>
   <span>No keys, no sign-up. Read-only: Cerberus never asks for a private key.</span>
   <span>A warning, not insurance.</span>
 </div></footer>
