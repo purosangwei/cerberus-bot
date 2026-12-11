@@ -74,7 +74,7 @@ Binance  /binance  <i>(read-only API key)</i>
 /binance forget  delete your Binance key</pre>
 
 <b>▸ Links</b>
-<a href="https://app-cerber.us">Website</a>  ·  <a href="https://x.com/cerberusApp">X</a>  ·  <a href="https://t.me/CerberusERC20">Chat</a>  ·  <a href="https://t.me/CerberusUnderworld">Live liqs</a>
+<a href="https://app-cerber.us">Website</a>  ·  <a href="https://x.com/cerberuShield">X</a>  ·  <a href="https://t.me/CerberusERC20">Chat</a>  ·  <a href="https://t.me/CerberusUnderworld">Live liqs</a>
 
 <code>checks every 20s · a warning, not insurance</code>"""
 
@@ -84,7 +84,7 @@ DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid and Binance Futures positi
                "Binance: send /binance with a read-only API key.\n\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
                "Near liquidation it checks every 5 seconds. It's a warning, not insurance.\n\n"
-               "🌐 app-cerber.us\n𝕏 x.com/cerberusApp\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
+               "🌐 app-cerber.us\n𝕏 x.com/cerberuShield\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
 
 def _b(text, data, style=None):
     # style: "success" (green), "primary" (blue) or "danger" (red); none = Telegram's default grey
