@@ -97,14 +97,16 @@ def check_key(key, secret):
     r = _get(SAPI, "/sapi/v1/account/apiRestrictions", key, secret)
     if not r.get("enableReading"):
         raise BinanceError("That key doesn't have reading enabled. Tick only 'Enable Reading'.")
-    bad = [k for k in DANGEROUS if r.get(k)]
+    # anything switched on apart from reading counts, including permissions Binance adds later
+    SAFE = {"enableReading", "enableFixReadOnly", "ipRestrict", "enableSymbolWhitelist"}
+    bad = [k for k, v in r.items() if v is True and k not in SAFE and (k.startswith("enable") or k.startswith("permits"))]
     if bad:
         names = {"enableFutures": "futures trading", "enableWithdrawals": "withdrawals",
                  "enableSpotAndMarginTrading": "spot & margin trading", "enableMargin": "margin",
                  "enableInternalTransfer": "internal transfers", "enableUniversalTransfer": "universal transfer",
                  "permitsUniversalTransfer": "universal transfer", "enableVanillaOptions": "options trading",
                  "enablePortfolioMarginTrading": "portfolio margin trading", "enableFixApiTrade": "FIX trading"}
-        what = ", ".join(sorted({names[b] for b in bad}))
+        what = ", ".join(sorted({names.get(b, b.replace("enable", "").replace("permits", "")) for b in bad}))
         raise BinanceError(f"That key can do more than read ({what}). For your safety Cerberus only accepts "
                            f"read-only keys. Delete it in Binance and make one with only 'Enable Reading' ticked.")
     _get(FAPI, "/fapi/v2/account", key, secret)       # can it see futures at all?

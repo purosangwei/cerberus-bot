@@ -57,6 +57,16 @@ for perm, word in (("enableFutures", "futures trading"), ("enableWithdrawals", "
         BN.check_key("k" * 64, "s" * 64); ok(f"key with {perm} refused", False)
     except BN.BinanceError as e:
         ok(f"key with {perm} refused", word in str(e), e)
+fake_get.restr = dict(READ_ONLY, enableAlphaWithdrawals=True)
+try:
+    BN.check_key("k" * 64, "s" * 64); ok("unknown new permission refused", False)
+except BN.BinanceError as e:
+    ok("unknown new permission refused", "AlphaWithdrawals" in str(e), e)
+fake_get.restr = dict(READ_ONLY, enableSymbolWhitelist=True)
+try:
+    BN.check_key("k" * 64, "s" * 64); ok("symbol whitelist allowed", True)
+except BN.BinanceError as e:
+    ok("symbol whitelist allowed", False, e)
 fake_get.restr = dict(READ_ONLY, enableReading=False)
 try:
     BN.check_key("k" * 64, "s" * 64); ok("key without reading refused", False)
