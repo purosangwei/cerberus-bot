@@ -70,7 +70,8 @@ HELP = """🛡  <b>C E R B E R U S</b>
 DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid positions.\n\n"
                "Send /watch with your wallet address. No keys, no sign-up.\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
-               "It checks every 20 seconds. It's a warning, not insurance.")
+               "Near liquidation it checks every 5 seconds. It's a warning, not insurance.\n\n"
+               "app-cerber.us")
 
 def _b(text, data, style=None):
     # style: "success" (green), "primary" (blue) or "danger" (red); none = Telegram's default grey
@@ -608,7 +609,7 @@ class Bot:
                 {"command": "test", "description": "Wick test a trade: /test ETH long 20x"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid. Growl at 15%, bark at 8%, bite at 4%. No keys needed."}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid. Growl at 15%, bark at 8%, bite at 4%. app-cerber.us"}, timeout=15)
             _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
         except Exception:
             traceback.print_exc()
