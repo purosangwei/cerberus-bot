@@ -1,4 +1,4 @@
-"""$CERBERUS: liquidation guard for Hyperliquid, in Telegram.
+"""$CERBERUS: liquidation guard for Hyperliquid and Binance Futures, in Telegram.
 
   python -m cerberus.main status <address>   # print a position report, no Telegram needed
   python -m cerberus.main bot                # run the Telegram bot + monitor (needs TELEGRAM_BOT_TOKEN)
@@ -54,22 +54,24 @@ def fetch_state(address):
 
 
 HELP = """🛡  <b>C E R B E R U S</b>
-<i>Liquidation guard for Hyperliquid</i>
+<i>Liquidation guard for Hyperliquid &amp; Binance Futures</i>
 
 <blockquote>🟡  <b>GROWL</b>   ·  {0:g}% from liquidation
 🟠  <b>BARK</b>     ·  {1:g}%
 🔴  <b>BITE</b>      ·  {2:g}%  ·  ignores mute</blockquote>
 
 <b>▸ Start</b>
-/watch <code>0xYourAddress name</code>
-<i>Read-only. Cerberus never asks for a key.</i>
+Hyperliquid  /watch <code>0xYourAddress name</code>
+Binance  /binance  <i>(read-only API key)</i>
+<i>Read-only either way. Cerberus can't trade or withdraw.</i>
 
 <b>▸ Commands</b>
 <pre>/status          positions now
 /list            wallets on guard
 /levels 15 8 4   set your alerts
 /test ETH long 20x  wick test
-/unwatch name    stop guarding</pre>
+/unwatch name    stop guarding
+/binance forget  delete your Binance key</pre>
 
 <b>▸ Links</b>
 <a href="https://app-cerber.us">Website</a>  ·  <a href="https://x.com/cerberusApp">X</a>  ·  <a href="https://t.me/CerberusERC20">Chat</a>  ·  <a href="https://t.me/CerberusUnderworld">Live liqs</a>
@@ -77,8 +79,9 @@ HELP = """🛡  <b>C E R B E R U S</b>
 <code>checks every 20s · a warning, not insurance</code>"""
 
 
-DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid positions.\n\n"
-               "Send /watch with your wallet address. No keys, no sign-up.\n"
+DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid and Binance Futures positions.\n\n"
+               "Hyperliquid: send /watch with your wallet address. No keys.\n"
+               "Binance: send /binance with a read-only API key.\n\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
                "Near liquidation it checks every 5 seconds. It's a warning, not insurance.\n\n"
                "🌐 app-cerber.us\n𝕏 x.com/cerberusApp\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
@@ -96,11 +99,12 @@ MAIN_KB = {"inline_keyboard": [
     [_b("📊  Status", "status", "primary"), _b("👛  Wallets", "wallets")],
     [_b("⚙️  Levels", "levels"), _b("❔  Help", "help")]]}
 BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
+GUARD_KB = {"inline_keyboard": [[_b("🟨  Binance", "binance")], [_b("◂  Menu", "menu")]]}
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
 WELCOME = ("🛡  <b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
-           "Liquidation alerts for Hyperliquid. No keys, no sign-up.\nTap a button to start.")
+           "Liquidation alerts for Hyperliquid and Binance Futures. Read-only, no sign-up.\nTap a button to start.")
 MENU = "🛡  <b>C E R B E R U S</b>  ·  <i>menu</i>"
 
 
@@ -374,7 +378,7 @@ class Bot:
             with self.lock:
                 self.store.put(f"await:{chat}", "watch")
             return self.send_photo(chat, self.panel("guard", cards.guard_panel),
-                                   "👛  Paste your Hyperliquid address below\n<code>0xYourAddress name</code>", BACK_KB)
+                                   "👛  Paste your Hyperliquid address below\n<code>0xYourAddress name</code>\n\nOn Binance Futures? Tap Binance.", GUARD_KB)
         if which == "help":
             return self.send(chat, HELP.format(*self.levels_of(chat)), BACK_KB, html=True)
         if which in ("levels", "how"):  # "how" = the old Heads button, still on older menus in chats
@@ -698,6 +702,8 @@ class Bot:
         if chat is not None:
             if data in ("menu", "guard", "how", "help", "levels", "wallets"):
                 self.screen(chat, data)
+            elif data == "binance":
+                self.binance_cmd(chat, [])
             elif data == "status":
                 with self.lock:
                     ws = self.store.watches(chat)
@@ -752,9 +758,10 @@ class Bot:
                 {"command": "list", "description": "Wallets I'm guarding"},
                 {"command": "levels", "description": "Alert levels: presets, or /levels 15 8 4"},
                 {"command": "test", "description": "Wick test a trade: /test ETH long 20x"},
+                {"command": "binance", "description": "Guard Binance Futures with a read-only key"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid. Growl at 15%, bark at 8%, bite at 4%. app-cerber.us"}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid & Binance Futures. Growl at 15%, bark at 8%, bite at 4%. app-cerber.us"}, timeout=15)
             _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
         except Exception:
             traceback.print_exc()

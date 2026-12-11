@@ -188,7 +188,7 @@ def welcome_card():
     <div class="pill" style="color:{COLORS['bite']};border:1px solid color-mix(in srgb,{COLORS['bite']} 40%,transparent)">● BITE 4%</div>
   </div>
   </div>
-  <div class="foot" style="margin-top:0"><span>Hyperliquid liquidation guard · no keys needed</span><span>/watch 0x…</span></div>
+  <div class="foot" style="margin-top:0"><span>Hyperliquid &amp; Binance liquidation guard · read-only</span><span>/watch 0x…</span></div>
 </div>"""
     return _doc(body)
 
@@ -430,7 +430,7 @@ def guard_panel():
       <div><div style="font-size:32px;font-weight:700">{t}</div><div style="font-size:21px;color:{COLORS['muted']};margin-top:6px">{s}</div></div>
     </div>"""
     inner = (f"<div style='font-size:17px;letter-spacing:0.2em;color:{COLORS['faint']};font-weight:600;margin-bottom:14px'>THREE STEPS</div>"
-             + step("01", "Paste your address", "Your Hyperliquid wallet, 0x…")
+             + step("01", "Paste your address", "Hyperliquid 0x…, or a Binance read-only key")
              + step("02", "Add a name", "Optional: main, degen, cold…")
              + step("03", "Sleep", "Cerberus checks every 20 seconds"))
     return _panel_doc("Guard", COLORS["mint"], "Read-only. Cerberus never asks for a key.", inner)

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cerberus · Liquidation guard for Hyperliquid</title>
-<meta name="description" content="Telegram alerts before Hyperliquid liquidates you. Live liquidation tape, time-to-liquidation and the fix, in one tap.">
+<title>Cerberus · Liquidation guard for Hyperliquid & Binance Futures</title>
+<meta name="description" content="Telegram alerts before Hyperliquid or Binance Futures liquidates you. Time to liquidation and the cheapest fix, in one tap.">
 <meta property="og:title" content="Cerberus · Don't wake up liquidated">
-<meta property="og:description" content="Telegram alerts before Hyperliquid liquidates you.">
+<meta property="og:description" content="Telegram alerts before Hyperliquid or Binance Futures liquidates you.">
 <meta property="og:image" content="/assets/profile.png">
 <link rel="icon" href="/assets/profile.png">
 <meta name="theme-color" content="#000000">
@@ -151,6 +151,7 @@ select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
 .head p { color: var(--muted); margin-top: 4px; }
 .g strong { color: var(--growl); } .b strong { color: var(--bark); } .t strong { color: var(--bite); }
 
+.ctanote { color: var(--faint); font-size: 14px; margin-top: 14px; max-width: 46ch; }
 .next { display: flex; align-items: baseline; gap: 18px; padding-bottom: 56px; }
 .next .soon { flex: none; font-size: 13px; color: var(--bite); border: 1px solid color-mix(in srgb, var(--bite) 40%, transparent); border-radius: 999px; padding: 3px 11px; }
 .next p { color: var(--muted); max-width: 70ch; }
@@ -204,8 +205,9 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   <section class="wrap hero">
     <div>
       <h1>Don't wake up liquidated.</h1>
-      <p class="lede">Cerberus watches your Hyperliquid positions, warns you on Telegram before they're gone, and works out the cheapest way to save them.</p>
+      <p class="lede">Cerberus watches your Hyperliquid and Binance Futures positions, warns you on Telegram before they're gone, and works out the cheapest way to save them.</p>
       <a class="cta bot-link" href="https://t.me/CerberusShieldBot">Guard my wallet</a>
+      <p class="ctanote">Hyperliquid needs only your address. Binance takes a read-only key, so it can't trade or withdraw.</p>
       <div class="today" id="today" aria-live="polite" hidden>
         <div><b id="usd">$0</b><span>liquidated on Hyperliquid today, caught by Cerberus</span></div>
         <div><b id="count">0</b><span>positions</span></div>
