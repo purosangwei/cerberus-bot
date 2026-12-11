@@ -27,6 +27,7 @@ from .liqfeed import Feed
 from .risk import assess
 from .protect import Protector
 from . import autosave as AS
+from . import binance as BN
 from .store import Store
 
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
@@ -41,7 +42,12 @@ def info(payload):
 MKT = edge.Market(info)
 
 
+_BNK = None   # Binance key store, set up with the bot
+
+
 def fetch_state(address):
+    if BN.is_binance(address):
+        return _BNK.fetch_state(address)
     r = _S.post(C.API_URL + "/info", json={"type": "clearinghouseState", "user": address}, timeout=15)
     r.raise_for_status()
     return r.json()
@@ -261,6 +267,8 @@ class Bot:
         self.lock = threading.Lock()
         self.protector = Protector(self.store)
         self.saver = AS.AutoSave(self.store)
+        global _BNK
+        _BNK = BN.Keys(self.store)
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
         self.post_queue, self.post_lock = [], threading.Lock()
         self.username = ""
@@ -449,7 +457,7 @@ class Bot:
         try:
             state = fetch_state(w["address"])
         except Exception:
-            return self.send(chat, name + ": couldn't reach Hyperliquid just now.")
+            return self.send(chat, name + (": couldn't reach Binance just now." if BN.is_binance(w["address"]) else ": couldn't reach Hyperliquid just now."))
         a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
         if not a["positions"]:
             return self.send(chat, status_text(state, w, w["address"]), ALERT_KB)
@@ -504,7 +512,7 @@ class Bot:
             return float(self.store.get(f"mute:{chat}", 0) or 0) > time.time()
 
     # ---------------------------------------------------------------- commands
-    def handle(self, chat, text):
+    def handle(self, chat, text, msg_id=None):
         parts = text.strip().split()
         if not parts:
             return
@@ -520,6 +528,15 @@ class Bot:
             return self.screen(chat, "help")
         if cmd == "/menu":
             return self.screen(chat, "menu")
+        with self.lock:
+            bn_wait = self.store.get(f"await:{chat}") == "binance"
+        if bn_wait and not cmd.startswith("/"):
+            return self.binance_link(chat, parts, msg_id)
+        if bn_wait:   # any command cancels waiting for a key
+            with self.lock:
+                self.store.put(f"await:{chat}", "")
+        if cmd == "/binance":
+            return self.binance_cmd(chat, args)
         if not cmd.startswith("/") and ADDR.match(parts[0]):  # pasted an address
             return self.watch(chat, parts[0], " ".join(parts[1:])[:24])
         if waiting and not cmd.startswith("/"):
@@ -537,6 +554,7 @@ class Bot:
                 if not args:
                     return self.send(chat, "Which one? /unwatch <address or name>")
                 n = self.store.remove_watch(chat, args[0])
+                _BNK.prune(chat, {w["address"] for w in self.store.watches(chat)})   # unwatched Binance -> key deleted
                 return self.send(chat, "Stopped watching it." if n else "I wasn't watching that.")
             if cmd == "/status":
                 ws = self.store.watches(chat)
@@ -589,6 +607,8 @@ class Bot:
             names = ", ".join(short(w["address"], w["label"]) for w in ws)
             return self.send(chat, f"Which wallet? /autosave <name>\nYours: {names}", BACK_KB)
         w = pick[0]
+        if BN.is_binance(w["address"]):
+            return self.send(chat, "Auto-save works on Hyperliquid wallets only. Binance keys here are read-only, on purpose.", BACK_KB)
         addr, name = w["address"], short(w["address"], w["label"])
         rule, ag = self.saver.rule(addr), self.saver.agent(addr)
         linked = bool(ag and ag["approved"])
@@ -621,6 +641,54 @@ class Bot:
                                "<blockquote>You approve a Cerberus API wallet from your own wallet. API wallets can only "
                                "trade, never withdraw, and Cerberus only ever sends reduce-only orders.</blockquote>\n"
                                "The link works for 30 minutes.", kb, html=True)
+
+    # ---------------------------------------------------------------- Binance futures (read-only keys)
+    def binance_cmd(self, chat, args):
+        if not BN.available(chat, C.OWNER_CHAT_ID):
+            return self.send(chat, "🟨 <b>Binance Futures is coming soon.</b>", BACK_KB, html=True)
+        sub = args[0].lower() if args else ""
+        mine = _BNK.for_chat(chat)
+        if sub == "forget":
+            for i in mine:
+                _BNK.forget(i)
+                self.store.remove_watch(chat, i)
+            return self.send(chat, "Done. Cerberus deleted your Binance key" + ("s" if len(mine) > 1 else "") +
+                             ". Delete it in Binance too (Account › API Management).", BACK_KB)
+        with self.lock:
+            self.store.put(f"await:{chat}", "binance")
+            self.store.commit()
+        return self.send(chat, "🟨 <b>Guard your Binance Futures</b>\n\n"
+                               "1. Binance › Account › <b>API Management</b> › Create API › System generated\n"
+                               "2. Tick <b>only</b> “Enable Reading”. Nothing else.\n"
+                               "3. Send me the <b>API key</b> and <b>secret</b> in one message, with a space between.\n\n"
+                               "<blockquote>Read-only keys can't trade, withdraw or move anything. Cerberus refuses any key "
+                               "that can. I delete your message the moment I've read it and store the key encrypted.</blockquote>\n"
+                               "USDⓈ-M futures only for now. /binance forget removes it.", BACK_KB, html=True)
+
+    def binance_link(self, chat, parts, msg_id):
+        if msg_id:   # get the secret out of the chat history straight away
+            try:
+                self.tg("deleteMessage", {"chat_id": chat, "message_id": msg_id})
+            except Exception:
+                pass
+        toks = [t for t in parts if len(t) >= 32]
+        if len(toks) != 2:
+            return self.send(chat, "I need the API key and the secret in one message, with a space between. "
+                                   "Send them again, or /menu to stop.", BACK_KB)
+        key, secret = toks
+        try:
+            BN.check_key(key, secret)
+        except BN.BinanceError as e:
+            return self.send(chat, f"⚠️ {e}", BACK_KB)
+        except Exception:
+            traceback.print_exc()
+            return self.send(chat, "Couldn't reach Binance just now. Try again in a minute.", BACK_KB)
+        with self.lock:
+            if len(self.store.watches(chat)) >= 10:
+                self.store.put(f"await:{chat}", "")
+                return self.send(chat, "You can guard up to 10 wallets. Remove one first.", BACK_KB)
+            i = _BNK.add(chat, key, secret)
+        self.watch(chat, i, "Binance")
 
     def on_button(self, cq):
         chat = (cq.get("message") or {}).get("chat", {}).get("id")
@@ -831,6 +899,8 @@ class Bot:
             threading.Thread(target=_health_server, args=(int(os.environ["PORT"]), self), daemon=True).start()
         offset = int(self.store.get("tg_offset", 0) or 0)
         print("Cerberus running on", C.NETWORK, flush=True)
+        if BN.ENABLED != "off":
+            threading.Thread(target=lambda: print("binance reachable:", BN.ping(), flush=True), daemon=True).start()
         while True:
             try:
                 r = _S.get(self.api + "/getUpdates", params={"timeout": 25, "offset": offset}, timeout=35).json()
@@ -838,7 +908,7 @@ class Bot:
                     offset = u["update_id"] + 1
                     m = u.get("message") or {}
                     if m.get("text"):
-                        self.handle(m["chat"]["id"], m["text"])
+                        self.handle(m["chat"]["id"], m["text"], m.get("message_id"))
                     cq = u.get("callback_query")
                     if cq:
                         self.on_button(cq)

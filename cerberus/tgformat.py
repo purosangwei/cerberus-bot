@@ -21,7 +21,9 @@ def _px(x):
     return f"${x:,.0f}" if x >= 1000 else f"${x:,.2f}" if x >= 1 else f"${x:.6g}"
 
 
-def _coin(c):
+def _coin(c, venue=None):
+    if venue == "binance":
+        return f'<a href="https://www.binance.com/en/futures/{_e(c)}USDT">{_e(c)}</a>'
     return f'<a href="https://app.hyperliquid.xyz/trade/{_e(c)}">{_e(c)}</a>'
 
 
@@ -34,7 +36,7 @@ def alert(p, wallet):
     pnl_s = f"{'+' if pnl >= 0 else '−'}${abs(pnl):,.0f}"
     line = {"warn": "growl · getting close", "danger": "bark · act or add margin",
             "critical": "bite · one move from liquidation", "safe": "all clear"}[p["level"]]
-    return (f"{DOT[p['level']]} <b>{WORD[p['level']]}</b> · {_coin(p['coin'])} | {_e(p['side'])} {_e(p.get('lev') or '')}x | "
+    return (f"{DOT[p['level']]} <b>{WORD[p['level']]}</b> · {_coin(p['coin'], p.get('venue'))} | {_e(p['side'])} {_e(p.get('lev') or '')}x | "
             f"<b>{_dist(p['dist_pct'])}</b> to liq\n"
             f"mark {_px(p['mark'])} | liq {_px(p['liq'])} | PnL {pnl_s}\n\n"
             f"🐕 {line} · <i>{_e(wallet)}</i>")
@@ -44,7 +46,7 @@ def status(account, positions, wallet):
     lines = [f"<b>{_e(wallet)}</b>",
              f"{DOT[account['level']]} ${account['value']:,.0f} | margin {account['ratio_pct'] or 0:.0f}% | {len(positions)} positions", ""]
     for i, p in enumerate(positions[:10]):
-        lines.append(f"{RANK[i]} {_coin(p['coin'])} | {_e(p['side'])} {_e(p.get('lev') or '')}x | {_dist(p['dist_pct'])} {DOT[p['level']]}")
+        lines.append(f"{RANK[i]} {_coin(p['coin'], p.get('venue'))} | {_e(p['side'])} {_e(p.get('lev') or '')}x | {_dist(p['dist_pct'])} {DOT[p['level']]}")
     if len(positions) > 10:
         lines.append(f"…and {len(positions) - 10} more")
     lines += ["", "🐕 closest to liquidation first · /status to refresh"]

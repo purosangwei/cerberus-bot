@@ -61,6 +61,7 @@ def assess(state, warn, danger, critical, acct_warn, acct_danger, acct_critical)
             "lev": lev.get("value"), "margin_type": lev.get("type", "cross"),
             "margin_used": _num(p.get("marginUsed"), 0.0),
             "level": level_for_distance(dist, warn, danger, critical),
+            "venue": state.get("venue", "hyperliquid"),
         })
     out.sort(key=lambda x: (x["dist_pct"] is None, x["dist_pct"] if x["dist_pct"] is not None else 0))
     acct_value = _num((state.get("crossMarginSummary") or state.get("marginSummary") or {}).get("accountValue"), 0.0)
