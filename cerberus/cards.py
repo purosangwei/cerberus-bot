@@ -1,20 +1,21 @@
 """Card images for the Cerberus Telegram bot (HTML rendered to PNG).
 
-Look: clean, flat cards on Elysium/Kinetiq green-blue with Hyperliquid mint, one accent per state.
-  growl = amber, bark = orange, bite = red, safe = mint.
+Look: clean, flat cards in BSC black and yellow, one accent per state.
+  growl = pale yellow, bark = orange, bite = red, safe = green.
 """
 import html
 
 W, H = 1280, 720
 
 COLORS = {
-    # deep green-blue taken from the Kinetiq logo, with Hyperliquid's mint as the accent
-    "bg": "#0a2530", "bg2": "#14404d", "line": "rgba(151,252,228,0.12)",
-    "fg": "#eaf8f6", "muted": "#93bcc2", "faint": "#5f8e96",
-    "mint": "#97fce4", "growl": "#f5c84b", "bark": "#ff8a3d", "bite": "#ff4d5e",
+    # BSC black with yellow as the accent ("mint" kept as the key name for the accent)
+    "bg": "#0a0905", "bg2": "#2a2106", "line": "rgba(240,185,11,0.12)",
+    "fg": "#f7f3e6", "muted": "#bdb397", "faint": "#857a5c",
+    "mint": "#f0b90b", "growl": "#ffe27a", "bark": "#ff8a3d", "bite": "#ff4d5e",
+    "safe": "#0ecb81",
 }
 LEVEL = {
-    "safe": ("SAFE", COLORS["mint"]), "warn": ("GROWL", COLORS["growl"]),
+    "safe": ("SAFE", COLORS["safe"]), "warn": ("GROWL", COLORS["growl"]),
     "danger": ("BARK", COLORS["bark"]), "critical": ("BITE", COLORS["bite"]),
 }
 
@@ -104,7 +105,7 @@ def alert_card(p, wallet, when):
     </div>
   </div>
   <div style="margin-top:40px">
-    <div style="position:relative;height:14px;border-radius:999px;background:rgba(214,255,232,0.08)">
+    <div style="position:relative;height:14px;border-radius:999px;background:rgba(255,240,200,0.08)">
       <div class="mfill" data-w="{fill:.1f}" style="position:absolute;inset:0 auto 0 0;width:{fill:.1f}%;border-radius:999px;background:{color}"></div>
     </div>
     <div style="display:flex;justify-content:space-between;margin-top:10px" class="label"><span>Liquidation</span><span>Safe</span></div>
@@ -113,7 +114,7 @@ def alert_card(p, wallet, when):
     <div><div class="label">Mark</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px">${_px(p['mark'])}</div></div>
     <div><div class="label">Liquidation</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{color}">${_px(p['liq'])}</div></div>
     {_eta_cell(p, color)}
-    <div><div class="label">PnL</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{COLORS['mint'] if pnl >= 0 else COLORS['bite']}">{pnl_s}</div></div>
+    <div><div class="label">PnL</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{COLORS['safe'] if pnl >= 0 else COLORS['bite']}">{pnl_s}</div></div>
   </div>
   <div class="foot"><span>{_e(_fix_line(p) or line)}</span><span>{_e(wallet)} · {_e(when)}</span></div>
 </div>"""
@@ -358,21 +359,21 @@ def _stage_doc(card_png_b64, word, color, sub):
     cx, cy = 820, 365
     body = f"""
 <div style="position:relative;width:{W}px;height:{H}px;overflow:hidden;
-  background:radial-gradient(110% 85% at 66% 18%, rgba(20,64,77,0.95) 0%, rgba(10,37,48,0.9) 45%, #05141a 100%)">
+  background:radial-gradient(110% 85% at 66% 18%, rgba(70,54,6,0.95) 0%, rgba(28,22,4,0.9) 45%, #050505 100%)">
   <div style="position:absolute;left:{cx - cw * 0.75}px;top:{cy - ch * 0.8}px;width:{cw * 1.5}px;height:{ch * 1.6}px;
-    background:radial-gradient(closest-side, rgba(151,252,228,0.12), rgba(151,252,228,0));filter:blur(10px)"></div>
+    background:radial-gradient(closest-side, rgba(240,185,11,0.12), rgba(240,185,11,0));filter:blur(10px)"></div>
   <div style="position:absolute;inset:0;perspective:1400px;perspective-origin:{cx}px {cy}px">
     <div style="position:absolute;left:{cx - cw / 2}px;top:{cy - ch / 2}px;width:{cw}px;height:{ch}px;
       transform:rotateY(-7deg) rotateX(2deg) translateZ(30px)">
       <div style="position:absolute;inset:0;border-radius:22px;box-shadow:-8px 12px 26px rgba(0,0,0,0.35),-26px 38px 70px rgba(0,0,0,0.45)"></div>
       <img src="data:image/png;base64,{card_png_b64}" style="position:absolute;inset:0;width:100%;height:100%">
-      <div style="position:absolute;inset:0;border-radius:22px;box-shadow:inset 0 0 0 1.5px rgba(151,252,228,0.45),0 0 36px rgba(151,252,228,0.1)"></div>
+      <div style="position:absolute;inset:0;border-radius:22px;box-shadow:inset 0 0 0 1.5px rgba(240,185,11,0.45),0 0 36px rgba(240,185,11,0.1)"></div>
     </div>
   </div>
   <div style="position:absolute;left:80px;top:{cy - 70}px;font-family:'CardFont';font-weight:700;color:{COLORS['fg']}">
     <div style="font-size:76px;line-height:1.05;position:relative;display:inline-block">
       <span style="position:absolute;left:-10px;right:-11px;top:1px;bottom:-3px;background:{color};border-radius:6px"></span>
-      <span style="position:relative;color:#05141a">{_e(word)}</span>
+      <span style="position:relative;color:#050505">{_e(word)}</span>
     </div>
     <div style="font-size:27px;font-weight:600;color:{COLORS['muted']};margin-top:16px;max-width:290px;line-height:1.3">{_e(sub)}</div>
   </div>
@@ -400,19 +401,19 @@ def render_staged(card_doc, path, word, color, sub, scale=2):
 # ------------------------------------------------------------------ menu panels (same stage, glass panel on the right)
 
 def _panel_doc(word, color, sub, inner):
-    glass = ("background:linear-gradient(160deg, rgba(20,64,77,0.75), rgba(10,37,48,0.85));"
-             "border:1.5px solid rgba(151,252,228,0.35);border-radius:26px;"
-             "box-shadow:0 0 40px rgba(151,252,228,0.08), -20px 30px 70px rgba(0,0,0,0.45)")
+    glass = ("background:linear-gradient(160deg, rgba(70,54,6,0.75), rgba(28,22,4,0.85));"
+             "border:1.5px solid rgba(240,185,11,0.35);border-radius:26px;"
+             "box-shadow:0 0 40px rgba(240,185,11,0.08), -20px 30px 70px rgba(0,0,0,0.45)")
     body = f"""
 <div style="position:relative;width:{W}px;height:{H}px;overflow:hidden;font-family:'CardFont';color:{COLORS['fg']};
-  background:radial-gradient(110% 85% at 66% 18%, rgba(20,64,77,0.95) 0%, rgba(10,37,48,0.9) 45%, #05141a 100%)">
+  background:radial-gradient(110% 85% at 66% 18%, rgba(70,54,6,0.95) 0%, rgba(28,22,4,0.9) 45%, #050505 100%)">
   <div style="position:absolute;left:470px;top:60px;width:760px;height:600px;
-    background:radial-gradient(closest-side, rgba(151,252,228,0.10), rgba(151,252,228,0));filter:blur(10px)"></div>
+    background:radial-gradient(closest-side, rgba(240,185,11,0.10), rgba(240,185,11,0));filter:blur(10px)"></div>
   <div style="position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:19px;letter-spacing:0.24em;color:{COLORS['muted']}">{_mark(COLORS['mint'], 30)} CERBERUS</div>
   <div style="position:absolute;left:80px;top:290px;font-weight:700">
     <div style="font-size:72px;line-height:1.05;position:relative;display:inline-block">
       <span style="position:absolute;left:-10px;right:-11px;top:1px;bottom:-3px;background:{color};border-radius:6px"></span>
-      <span style="position:relative;color:#05141a">{_e(word)}</span>
+      <span style="position:relative;color:#050505">{_e(word)}</span>
     </div>
     <div style="font-size:26px;font-weight:600;color:{COLORS['muted']};margin-top:16px;max-width:330px;line-height:1.3">{_e(sub)}</div>
   </div>

@@ -151,7 +151,23 @@ def ensure_pack(api, owner_id, force=False):
                     f.close()
             if not r.get("ok"):
                 raise RuntimeError("createNewStickerSet: " + str(r.get("description"))[:200])
-        elif len(stickers) < len(ORDER) or force:
+        elif force and stickers:
+            # swap every icon in place for the current artwork (new ids are read back below)
+            for key, old in zip(ORDER, list(stickers)):
+                with open(os.path.join(ASSETS, f"{key}.webm"), "rb") as f:
+                    r = api("replaceStickerInSet", {"user_id": int(owner_id), "name": name, "old_sticker": old["file_id"],
+                                                    "sticker": json.dumps({"sticker": "attach://s", "format": "video", "emoji_list": [PLAIN[key]]})},
+                            files={"s": f})
+                if not r.get("ok"):
+                    raise RuntimeError("replaceStickerInSet: " + str(r.get("description"))[:200])
+            for key in ORDER[len(stickers):]:
+                with open(os.path.join(ASSETS, f"{key}.webm"), "rb") as f:
+                    r = api("addStickerToSet", {"user_id": int(owner_id), "name": name,
+                                                "sticker": json.dumps({"sticker": "attach://s", "format": "video", "emoji_list": [PLAIN[key]]})},
+                            files={"s": f})
+                if not r.get("ok"):
+                    raise RuntimeError("addStickerToSet: " + str(r.get("description"))[:200])
+        elif len(stickers) < len(ORDER):
             for key in ORDER[len(stickers):]:
                 with open(os.path.join(ASSETS, f"{key}.webm"), "rb") as f:
                     r = api("addStickerToSet", {"user_id": int(owner_id), "name": name,
@@ -166,3 +182,13 @@ def ensure_pack(api, owner_id, force=False):
             json.dump({"pack": name, "ids": m}, f, indent=1)
         _state.update(loaded=True, ids=m, on=True, kb=True)
         return name, m
+
+
+def art_hash():
+    """Fingerprint of the emoji artwork, so the pack refreshes itself when the art changes."""
+    import hashlib
+    h = hashlib.sha256()
+    for key in ORDER:
+        with open(os.path.join(ASSETS, f"{key}.webm"), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:16]

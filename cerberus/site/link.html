@@ -8,10 +8,10 @@
 <link rel="icon" href="/assets/profile.png">
 <style>
 @font-face { font-family: Oxanium; src: url(/assets/Oxanium.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
-:root { --abyss:#04121a; --line:rgba(151,252,228,.12); --fg:#eaf8f6; --muted:#93bcc2; --faint:#5f8e96; --mint:#97fce4; --bite:#ff4d5e; }
+:root { --abyss:#000000; --line:rgba(240,185,11,.12); --fg:#f7f3e6; --muted:#bdb397; --faint:#857a5c; --mint:#f0b90b; --bite:#ff4d5e; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: Oxanium, ui-sans-serif, system-ui, sans-serif; font-weight: 300; color: var(--fg); min-height: 100vh;
-  background: radial-gradient(90% 60% at 50% 0%, rgba(20,64,77,.85), rgba(10,37,48,.5) 45%, transparent 75%), var(--abyss);
+  background: radial-gradient(90% 60% at 50% 0%, rgba(70,54,6,.85), rgba(28,22,4,.5) 45%, transparent 75%), var(--abyss);
   display: grid; place-items: center; padding: 32px 22px; -webkit-font-smoothing: antialiased; line-height: 1.5; }
 main { width: 100%; max-width: 460px; }
 .mark { width: 54px; height: 58px; margin-bottom: 26px; }
@@ -24,9 +24,9 @@ h1 { font-weight: 300; font-size: 34px; line-height: 1.15; }
 ul { list-style: none; margin: 30px 0; border-top: 1px solid var(--line); }
 li { padding: 13px 0; border-bottom: 1px solid var(--line); display: flex; gap: 14px; color: var(--muted); font-size: 15px; }
 li i { font-style: normal; color: var(--mint); width: 18px; flex: none; }
-button { font: inherit; font-weight: 500; font-size: 16px; color: #04201b; background: var(--mint); border: 0; border-radius: 999px;
+button { font: inherit; font-weight: 500; font-size: 16px; color: #000000; background: var(--mint); border: 0; border-radius: 999px;
   padding: 14px 26px; cursor: pointer; transition: box-shadow .2s, filter .2s; }
-button:hover { box-shadow: 0 0 34px -6px rgba(151,252,228,.6); }
+button:hover { box-shadow: 0 0 34px -6px rgba(240,185,11,.6); }
 button:disabled { filter: grayscale(.6) brightness(.7); cursor: default; box-shadow: none; }
 #msg { margin-top: 18px; min-height: 24px; font-size: 15px; color: var(--muted); }
 #msg.bad { color: #ffb3ba; } #msg.good { color: var(--mint); }
@@ -39,8 +39,8 @@ button:disabled { filter: grayscale(.6) brightness(.7); cursor: default; box-sha
 </head>
 <body>
 <main>
-  <svg class="mark" viewBox="0 0 100 108" aria-hidden="true"><path d="M50 6 L90 21 V50 C90 76 72 92 50 102 C28 92 10 76 10 50 V21 Z" fill="none" stroke="#97fce4" stroke-width="7" stroke-linejoin="round"/>
-    <circle cx="31" cy="50" r="8" fill="#f5c84b"/><circle cx="50" cy="42" r="8" fill="#ff8a3d"/><circle cx="69" cy="50" r="8" fill="#ff4d5e"/></svg>
+  <svg class="mark" viewBox="0 0 100 108" aria-hidden="true"><path d="M50 6 L90 21 V50 C90 76 72 92 50 102 C28 92 10 76 10 50 V21 Z" fill="none" stroke="#f0b90b" stroke-width="7" stroke-linejoin="round"/>
+    <circle cx="31" cy="50" r="8" fill="#ffe27a"/><circle cx="50" cy="42" r="8" fill="#ff8a3d"/><circle cx="69" cy="50" r="8" fill="#ff4d5e"/></svg>
   <h1>Turn on auto-save</h1>
   <p class="who" id="who">Checking your link…</p>
   <ul>

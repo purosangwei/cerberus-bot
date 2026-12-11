@@ -58,4 +58,4 @@ STORM_FACTOR = _f("STORM_FACTOR", 1.5)                     # alert levels x this
 STORM_POLL_SEC = _f("STORM_POLL_SEC", 5)                   # check wallets this often in a storm
 ETA_MIN_SPEED = _f("ETA_MIN_SPEED", 0.05)                  # %/min closing speed before we show an ETA
 SITE_CA = os.environ.get("CERB_CA", "")                    # contract address shown on the site, once launched
-SITE_CHAIN = os.environ.get("CERB_CHAIN", "Elysium")
+SITE_CHAIN = os.environ.get("CERB_CHAIN", "BSC")

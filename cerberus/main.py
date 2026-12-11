@@ -299,6 +299,9 @@ class Bot:
         try:
             name, m = emoji.ensure_pack(self.tg, C.OWNER_CHAT_ID, force=force)
             print("emoji pack", name, len(m), flush=True)
+            with self.lock:
+                self.store.put("emoji_art", emoji.art_hash())
+                self.store.commit()
             if chat:
                 self.send(chat, f"🛡  <b>Emoji pack ready</b> · {len(m)} animated icons\nhttps://t.me/addemoji/{name}", BACK_KB, html=True)
         except Exception as e:
@@ -822,6 +825,8 @@ class Bot:
                 emoji.reset()
         if C.OWNER_CHAT_ID and not emoji.ids():  # first start with an owner set: make the animated emoji pack
             threading.Thread(target=self.build_emoji, daemon=True).start()
+        elif C.OWNER_CHAT_ID and self.store.get("emoji_art") != emoji.art_hash():  # artwork changed: swap the icons in place
+            threading.Thread(target=self.build_emoji, kwargs={"force": True}, daemon=True).start()
         if os.environ.get("PORT"):  # hosted as a web service: answer health checks
             threading.Thread(target=_health_server, args=(int(os.environ["PORT"]), self), daemon=True).start()
         offset = int(self.store.get("tg_offset", 0) or 0)
