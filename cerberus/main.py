@@ -54,7 +54,8 @@ def fetch_state(address):
 
 
 HELP = """🛡  <b>C E R B E R U S</b>
-<i>Liquidation guard for Hyperliquid &amp; Binance Futures</i>
+<i>Don't wake up liquidated.</i>
+Hyperliquid &amp; Binance Futures
 
 <blockquote>🟡  <b>GROWL</b>   ·  {0:g}% from liquidation
 🟠  <b>BARK</b>     ·  {1:g}%
@@ -79,7 +80,7 @@ Binance  /binance  <i>(read-only API key)</i>
 <code>checks every 20s · a warning, not insurance</code>"""
 
 
-DESCRIPTION = ("🐕 Cerberus guards your Hyperliquid and Binance Futures positions.\n\n"
+DESCRIPTION = ("🐕 Don't wake up liquidated.\n\nCerberus guards your Hyperliquid and Binance Futures positions.\n\n"
                "Hyperliquid: send /watch with your wallet address. No keys.\n"
                "Binance: send /binance with a read-only API key.\n\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
@@ -761,7 +762,7 @@ class Bot:
                 {"command": "binance", "description": "Guard Binance Futures with a read-only key"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Liquidation alerts for Hyperliquid & Binance Futures. Growl at 15%, bark at 8%, bite at 4%. app-cerber.us"}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Don't wake up liquidated. Hyperliquid & Binance Futures alerts at 15%, 8% and 4%. app-cerber.us"}, timeout=15)
             _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
         except Exception:
             traceback.print_exc()
