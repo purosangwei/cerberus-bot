@@ -452,7 +452,9 @@ def levels_panel(warn, danger, critical):
 def render_cached(name, html_doc, cache_dir):
     import os
     os.makedirs(cache_dir, exist_ok=True)
-    path = os.path.join(cache_dir, name + ".png")
+    import hashlib
+    # the file name carries a hash of the design, so a restyle never serves an old image
+    path = os.path.join(cache_dir, f"{name}-{hashlib.sha1(html_doc.encode()).hexdigest()[:10]}.png")
     if not os.path.exists(path):
         render(html_doc, path, scale=1.5)
     return path
