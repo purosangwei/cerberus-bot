@@ -781,8 +781,9 @@ class Bot:
 
     # ---------------------------------------------------------------- live liquidation feed
     def on_liq(self, ev):
-        if ev["usd"] >= C.FEED_POST_MIN_USD * (0.6 if self.feed.storm() else 1):
-            with self.post_lock:
+        with self.post_lock:
+            self.quiet_pool = [e for e in getattr(self, "quiet_pool", []) if e["t"] >= ev["t"] - C.FEED_QUIET_SEC * 1000] + [ev]
+            if ev["usd"] >= C.FEED_POST_MIN_USD * (0.6 if self.feed.storm() else 1):
                 self.post_queue.append(ev)
 
     def on_storm(self, why):
@@ -803,10 +804,19 @@ class Bot:
             with self.post_lock:
                 cut = time.time() * 1000 - 5 * 60 * 1000
                 self.post_queue = [e for e in self.post_queue if e["t"] >= cut]
-                if not self.post_queue:
+                last = getattr(self, "last_post", 0) or time.time()
+                self.last_post = last
+                pool = [e for e in getattr(self, "quiet_pool", []) if e["t"] >= last * 1000]
+                if self.post_queue:
+                    ev = max(self.post_queue, key=lambda e: e["usd"])
+                    self.post_queue.remove(ev)
+                elif pool and time.time() - last >= C.FEED_QUIET_SEC:
+                    # quiet market: nothing big enough for a while, so post the biggest of the window
+                    ev = max(pool, key=lambda e: e["usd"])
+                    self.quiet_pool = []
+                else:
                     continue
-                ev = max(self.post_queue, key=lambda e: e["usd"])
-                self.post_queue.remove(ev)
+                self.last_post = time.time()
             try:
                 st = self.feed.snapshot()
                 cap = tgformat.liq_caption(ev, st)

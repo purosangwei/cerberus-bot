@@ -219,9 +219,9 @@ class Feed:
             self.checked.append(now)
         user, coin, _ = k
         fills = _S.post(C.API_URL + "/info", json={"type": "userFillsByTime", "user": user,
-                                                     "startTime": g["time"] - 4000, "endTime": g["time"] + 6000}, timeout=15).json()
+                                                     "startTime": g["time"] - 4000, "endTime": g["time"] + 6000}, timeout=15).json() or []
         liq = [f for f in fills if isinstance(f, dict) and f.get("liquidation") and f.get("coin") == coin
-               and f.get("liquidation", {}).get("liquidatedUser", "").lower() == user.lower()]
+               and (f.get("liquidation") or {}).get("liquidatedUser", "").lower() == user.lower()]
         if not liq:
             return
         liq = [f for f in liq if f.get("tid") not in self.seen]
