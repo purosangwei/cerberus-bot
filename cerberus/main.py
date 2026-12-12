@@ -805,9 +805,13 @@ class Bot:
             with self.post_lock:
                 cut = time.time() * 1000 - 5 * 60 * 1000
                 self.post_queue = [e for e in self.post_queue if e["t"] >= cut]
-                last = getattr(self, "last_post", 0) or time.time()
+                last = getattr(self, "last_post", 0)
+                if not last:   # survives restarts, so a deploy doesn't reset the quiet timer
+                    with self.lock:
+                        last = float(self.store.get("feed_last_post", 0) or 0) or (time.time() - C.FEED_QUIET_SEC)
                 self.last_post = last
-                pool = [e for e in getattr(self, "quiet_pool", []) if e["t"] >= last * 1000]
+                self.feed.quiet = time.time() - last >= C.FEED_QUIET_SEC / 2
+                pool = [e for e in getattr(self, "quiet_pool", []) if e["t"] >= last * 1000 and e["usd"] >= C.FEED_QUIET_POST_MIN_USD]
                 if self.post_queue:
                     ev = max(self.post_queue, key=lambda e: e["usd"])
                     self.post_queue.remove(ev)
@@ -818,6 +822,9 @@ class Bot:
                 else:
                     continue
                 self.last_post = time.time()
+                with self.lock:
+                    self.store.put("feed_last_post", self.last_post)
+                    self.store.commit()
             try:
                 st = self.feed.snapshot()
                 cap = tgformat.liq_caption(ev, st)

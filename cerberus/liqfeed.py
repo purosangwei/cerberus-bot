@@ -182,6 +182,8 @@ class Feed:
             g["sz"] += sz
             g["tids"].append(t.get("tid"))
         floor = C.FEED_CHECK_MIN_USD * (0.5 if self.storm() else 1)
+        if getattr(self, "quiet", False):   # nothing posted for a while: look at smaller orders too
+            floor = min(floor, C.FEED_QUIET_CHECK_MIN_USD)
         with self.lock:
             for k, g in groups.items():
                 if g["usd"] < floor:
