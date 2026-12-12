@@ -193,6 +193,44 @@ def welcome_card():
     return _doc(body)
 
 
+# ------------------------------------------------------------------ one render at a time, never forever
+import threading as _th
+_RLOCK = [_th.Lock()]
+
+
+def _guarded(timeout):
+    """Run a headless-browser render in its own thread, one at a time, and give up after `timeout` seconds.
+    A hung browser used to block the channel poster for hours; now the caller gets an error and falls back to text."""
+    def deco(fn):
+        def wrapper(*a, **k):
+            lock = _RLOCK[0]
+            if not lock.acquire(timeout=timeout):
+                raise RuntimeError("renderer busy")
+            box = {}
+
+            def run():
+                try:
+                    box["r"] = fn(*a, **k)
+                except Exception as e:
+                    box["e"] = e
+                finally:
+                    lock.release()
+            t = _th.Thread(target=run, daemon=True)
+            t.start()
+            t.join(timeout)
+            if t.is_alive():
+                _RLOCK[0] = _th.Lock()     # abandon the stuck browser; later renders get a fresh lock
+                print("render timed out:", fn.__name__, flush=True)
+                raise RuntimeError("render timed out")
+            if "e" in box:
+                raise box["e"]
+            return box.get("r")
+        wrapper.__name__ = fn.__name__
+        return wrapper
+    return deco
+
+
+@_guarded(45)
 def render(html_doc, path, scale=2):
     """Render a card to PNG. Needs Playwright + Chromium."""
     from playwright.sync_api import sync_playwright
@@ -226,6 +264,7 @@ def banner(level, coin, dist_pct, side="", lev=""):
 BANNER_H = 400
 
 
+@_guarded(45)
 def render_banner(html_doc, path, scale=2):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
@@ -271,6 +310,7 @@ setT(0);
 </script>"""
 
 
+@_guarded(150)
 def render_video(html_doc, path, seconds=4.2, fps=30, scale=1.5, height=None):
     """Render an animated card to MP4 (H.264, silent). Telegram plays it as a looping animation."""
     import os, shutil, subprocess, tempfile
@@ -382,6 +422,7 @@ def _stage_doc(card_png_b64, word, color, sub):
     return _doc(body)
 
 
+@_guarded(45)
 def render_staged(card_doc, path, word, color, sub, scale=2):
     """Card on the film's stage. One browser: cut the card out, then shoot the stage."""
     import base64
