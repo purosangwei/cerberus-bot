@@ -294,8 +294,9 @@ class Bot:
                 if r.ok and r.json().get("ok"):
                     emoji.settle(tries[0], v)
                     return
-            except Exception:
-                pass
+                print("send failed", chat, r.status_code, r.text[:200], flush=True)
+            except Exception as e:
+                print("send error", chat, repr(e)[:200], flush=True)
 
     def tg(self, method, data, files=None):
         """Raw Bot API call for the emoji pack (multipart when uploading files)."""
@@ -334,6 +335,7 @@ class Bot:
             if r.ok and r.json().get("ok"):
                 emoji.settle(tries[0], v)
                 return True
+            print(method, "failed", chat, r.status_code, r.text[:200], flush=True)
         return False
 
     def send_card(self, chat, html_doc, caption, kb=None, tag=None, html=False):
@@ -836,6 +838,7 @@ class Bot:
                     except Exception:
                         traceback.print_exc()
                         ok = False
+                print("feed post", ev["coin"], ev["side"], round(ev["usd"]), "card" if ok else "card failed, sending text", flush=True)
                 if not ok:
                     self.send(C.FEED_CHAT, cap, self.feed_kb(), html=True, fancy=False)
             except Exception:
@@ -924,6 +927,15 @@ class Bot:
             threading.Thread(target=_health_server, args=(int(os.environ["PORT"]), self), daemon=True).start()
         offset = int(self.store.get("tg_offset", 0) or 0)
         print("Cerberus running on", C.NETWORK, flush=True)
+        if C.FEED_CHAT:
+            try:
+                fc = _S.get(self.api + "/getChat", params={"chat_id": C.FEED_CHAT}, timeout=15).json()
+                print("feed chat:", repr(C.FEED_CHAT), "->", (fc.get("result") or {}).get("title") or fc.get("description"), flush=True)
+            except Exception as e:
+                print("feed chat check failed", repr(e)[:120], flush=True)
+        else:
+            print("feed chat: not set (CERB_FEED_CHAT)", flush=True)
+        threading.Thread(target=lambda: print("poster alive", flush=True), daemon=True).start()
         if BN.ENABLED != "off":
             threading.Thread(target=lambda: print("binance reachable:", BN.ping(), flush=True), daemon=True).start()
         while True:
