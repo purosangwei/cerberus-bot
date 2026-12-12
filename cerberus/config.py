@@ -62,3 +62,6 @@ STORM_POLL_SEC = _f("STORM_POLL_SEC", 5)                   # check wallets this 
 ETA_MIN_SPEED = _f("ETA_MIN_SPEED", 0.05)                  # %/min closing speed before we show an ETA
 SITE_CA = os.environ.get("CERB_CA", "")                    # contract address shown on the site, once launched
 SITE_CHAIN = os.environ.get("CERB_CHAIN", "BSC")
+HQ_CHAT = os.environ.get("CERB_HQ_CHAT", "-1005660227254")       # Cerberus HQ (@CerberusERC20), the announcement channel
+HQ_INTRO_MSG = int(os.environ.get("CERB_HQ_INTRO_MSG", "7"))     # its pinned intro, which says "contract address coming soon"
+UW_PIN_MSG = int(os.environ.get("CERB_UW_PIN_MSG", "94"))        # The Underworld's pinned welcome

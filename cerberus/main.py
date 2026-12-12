@@ -195,7 +195,7 @@ def _health_server(port, bot=None):
                                                        "chain": "Testnet" if C.NETWORK == "testnet" else "Mainnet"}).encode(), _TYPES[".json"])
                 if path == "/api/stats":
                     st = bot.feed.snapshot() if bot else {}
-                    st.update(bot=(bot.username if bot else ""), ca=C.SITE_CA, chain=C.SITE_CHAIN)
+                    st.update(bot=(bot.username if bot else ""), ca=(bot.ca() if bot else C.SITE_CA), chain=C.SITE_CHAIN)
                     for e in st.get("recent", []):
                         e.pop("user", None)  # no wallet addresses on the public page
                     if st.get("biggest"):
@@ -278,6 +278,7 @@ class Bot:
         self.post_queue, self.post_lock = [], threading.Lock()
         self.username = ""
         self.feed = Feed(self.store, on_liq=self.on_liq, on_storm=self.on_storm, store_lock=self.lock)
+        self.apply_ca_menu()   # Buy and Chart in the menu once the coin is live
 
     def send(self, chat, text, kb=None, html=False, fancy=True):
         # everything goes out as HTML so the animated emoji can be swapped in; plain text is escaped first
@@ -544,6 +545,12 @@ class Bot:
                 self.store.put(f"await:{chat}", "")
         if cmd == "/binance":
             return self.binance_cmd(chat, args)
+        if cmd == "/ca":
+            return self.ca_cmd(chat)
+        if cmd == "/setca":
+            if not owner:
+                return self.send(chat, "I don't know that one.", MAIN_KB)
+            return threading.Thread(target=self.setca, args=(chat, args), daemon=True).start()
         if not cmd.startswith("/") and ADDR.match(parts[0]):  # pasted an address
             return self.watch(chat, parts[0], " ".join(parts[1:])[:24])
         if waiting and not cmd.startswith("/"):
@@ -594,6 +601,104 @@ class Bot:
             if cmd in ("/autosave", "/auto"):
                 return self.autosave_cmd(chat, args, owner)
             return self.send(chat, "I don't know that one.", MAIN_KB)
+
+    # ---------------------------------------------------------------- contract address (launch day)
+    def ca(self):
+        return (self.store.get("ca") or C.SITE_CA or "").strip()
+
+    @staticmethod
+    def ca_links(ca):
+        return f"https://pancakeswap.finance/swap?chain=bsc&outputCurrency={ca}", f"https://dexscreener.com/bsc/{ca}"
+
+    def ca_row(self, ca):
+        buy, chart = self.ca_links(ca)
+        return [{"text": "🟡  Buy $CERBERUS", "url": buy}, {"text": "📈  Chart", "url": chart}]
+
+    def apply_ca_menu(self):
+        """Adds the Buy and Chart row to the bot's main menu, once there's a contract address."""
+        ca = self.ca()
+        rows = [r for r in MAIN_KB["inline_keyboard"] if not (r and "url" in r[0] and "outputCurrency=" in r[0]["url"])]
+        if ca:
+            rows.insert(1, self.ca_row(ca))
+        MAIN_KB["inline_keyboard"] = rows
+
+    def ca_cmd(self, chat):
+        ca = self.ca()
+        if not ca:
+            return self.send(chat, "$CERBERUS isn't live yet. Follow @CerberusERC20 for the launch.", MAIN_KB)
+        return self.send(chat, f"🛡  <b>$CERBERUS</b> on BSC\n<code>{ca}</code>\n\nTap the address to copy it.",
+                         {"inline_keyboard": [self.ca_row(ca)]}, html=True)
+
+    def setca(self, chat, args):
+        """Owner only. One message on launch day: site, bot menu, HQ intro, HQ launch post (pinned) and the Underworld pin."""
+        ca = (args[0] if args else "").strip()
+        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", ca):
+            return self.send(chat, "Send it like this:\n<code>/setca 0x…</code>\n(0x and 40 characters)", html=True)
+        first = not self.ca()
+        with self.lock:
+            self.store.put("ca", ca)
+        self.apply_ca_menu()
+        done = ["✅ Website shows it now", "✅ Bot menu has Buy and Chart"]
+        row = self.ca_row(ca)
+        code = f"<code>{ca}</code>"
+
+        def step(label, r):
+            done.append(("✅ " if r.get("ok") else "⚠️ ") + label + ("" if r.get("ok") else f": {str(r.get('description', ''))[:120]}"))
+            return r
+
+        # HQ intro: "coming soon" becomes the address
+        intro = ("🛡 <b>Cerberus</b>\n<i>Don't wake up liquidated.</i>\n\n"
+                 "Cerberus watches your Hyperliquid and Binance Futures positions and warns you on Telegram before you're liquidated: "
+                 "🟡 Growl at 15%, 🟠 Bark at 8%, 🔴 Bite at 4%, with the cheapest fix every time.\n\n"
+                 "Hyperliquid needs only your wallet address. Binance takes a read-only API key. Nothing that can trade or withdraw.\n\n"
+                 f"<b>$CERBERUS</b> on BSC\n{code}\n\n"
+                 "🤖 @CerberusShieldBot\n⚡️ Live liquidations: @CerberusUnderworld\n𝕏 @cerberuShield\n🌐 app-cerber.us")
+        r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": C.HQ_INTRO_MSG, "caption": intro, "parse_mode": "HTML",
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=hq"}],
+                                     [{"text": "Website", "url": "https://app-cerber.us/"}, {"text": "X", "url": "https://x.com/cerberuShield"}]]}})
+        if "not modified" in str(r.get("description", "")):
+            r = {"ok": True}
+        step("HQ intro updated", r)
+
+        # HQ launch post, pinned with a notification. A second /setca (a typo fixed) edits it instead of posting again.
+        post = (f"🛡 <b>$CERBERUS is live on BSC</b>\n<i>Don't wake up liquidated.</i>\n\n{code}\n\n"
+                "The coin behind @CerberusShieldBot: liquidation alerts for Hyperliquid and Binance Futures, already working.")
+        kb = {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=hq"}]]}
+        old = self.store.get("hq_launch_msg")
+        if old:
+            r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": int(old), "caption": post, "parse_mode": "HTML", "reply_markup": kb})
+            if "not modified" in str(r.get("description", "")):
+                r = {"ok": True}
+            step("HQ launch post corrected", r)
+        else:
+            img = os.path.join(ASSETS, "og.jpg")
+            with open(img, "rb") as fh:
+                r = self.tg("sendPhoto", {"chat_id": C.HQ_CHAT, "caption": post, "parse_mode": "HTML", "reply_markup": json.dumps(kb)}, files={"photo": fh})
+            if r.get("ok"):
+                mid = r["result"]["message_id"]
+                with self.lock:
+                    self.store.put("hq_launch_msg", mid)
+                step("HQ launch post sent", r)
+                step("HQ launch post pinned", self.tg("pinChatMessage", {"chat_id": C.HQ_CHAT, "message_id": mid, "disable_notification": False}))
+            else:
+                step("HQ launch post", r)
+
+        # Underworld pinned welcome: add the address and a Buy row
+        uw = ("Welcome to The Underworld.\nEvery big liquidation on Hyperliquid lands here, live.\n"
+              "Cerberus guards the gate: guard your Hyperliquid wallet or Binance Futures account with @CerberusShieldBot "
+              "and get warned at 15%, 8% and 4% before you're next.\n\n"
+              f"<b>$CERBERUS</b> on BSC\n{code}")
+        r = self.tg("editMessageText", {"chat_id": C.FEED_CHAT, "message_id": C.UW_PIN_MSG, "text": uw, "parse_mode": "HTML",
+                    "link_preview_options": {"is_disabled": True},
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=underworld"}],
+                                     [{"text": "Website", "url": "https://app-cerber.us/"}]]}})
+        if "not modified" in str(r.get("description", "")):
+            r = {"ok": True}
+        step("Underworld pin updated", r)
+        self.setup_profile()
+        done.append("✅ /ca added to the command menu")
+        head = "🛡  <b>Launch posted</b>" if first else "🛡  <b>Address updated everywhere</b>"
+        self.send(chat, f"{head}\n{code}\n\n" + "\n".join(done), {"inline_keyboard": [row]}, html=True)
 
     def autosave_cmd(self, chat, args, owner):
         sub = args[0].lower() if args else ""
@@ -762,6 +867,7 @@ class Bot:
                 {"command": "levels", "description": "Alert levels: presets, or /levels 15 8 4"},
                 {"command": "test", "description": "Wick test a trade: /test ETH long 20x"},
                 {"command": "binance", "description": "Guard Binance Futures with a read-only key"},
+                {"command": "ca", "description": "$CERBERUS contract address"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
             _S.post(self.api + "/setMyShortDescription", json={"short_description": "Don't wake up liquidated. Hyperliquid & Binance Futures alerts at 15%, 8% and 4%. app-cerber.us"}, timeout=15)

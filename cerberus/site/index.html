@@ -175,6 +175,9 @@ select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
 footer { border-top: 1px solid var(--line); }
 footer .links { display: flex; gap: 22px; width: 100%; }
 footer .links a { color: var(--muted); text-decoration: none; }
+.token .links { display: flex; gap: 22px; }
+.token .links a { color: var(--mint); text-decoration: none; font-weight: 500; }
+.token .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 footer .links a:hover { color: var(--mint); }
 footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); font-size: 14px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 
@@ -279,6 +282,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     <h3>$CERBERUS</h3>
     <div class="ca"><code id="ca"></code><button type="button" id="copy">Copy</button></div>
     <span id="chain" style="color:var(--faint)"></span>
+    <nav class="links"><a id="buy" href="#">Buy</a><a id="chart" href="#">Chart</a></nav>
   </section>
 </main>
 
@@ -316,7 +320,8 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       $("count").textContent = (s.count || 0).toLocaleString("en-GB");
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Cerberus is checking every 5 seconds.";
-      if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC"); }
+      if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC");
+        $("buy").href = "https://pancakeswap.finance/swap?chain=bsc&outputCurrency=" + s.ca; $("chart").href = "https://dexscreener.com/bsc/" + s.ca; }
       const ul = $("rows"), recent = (s.recent || []).slice().sort((x, y) => y.t - x.t).slice(0, 6);
       if (recent.length) {
         ul.innerHTML = "";
