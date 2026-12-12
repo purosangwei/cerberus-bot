@@ -133,11 +133,20 @@ select.gf-val option { background: #15120a; color: var(--fg); font-size: 15px; }
 .gf-out .v.bad { color: var(--bite); } .gf-out .v.warn { color: var(--growl); } .gf-out .v.good { color: var(--safe); }
 .gf-outs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin: 10px -18px 0; }
 select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
-.wick-foot { display: flex; align-items: baseline; gap: 18px; margin-top: 14px; color: var(--muted); font-size: 15px; font-weight: 300; min-height: 1.5em; }
+.wick-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 14px; color: var(--muted); font-size: 15px; font-weight: 300; min-height: 1.5em; }
 .gf-cell.pulse { animation: gf-pulse .9s ease-out; }
 @keyframes gf-pulse { 0% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35), 0 0 36px -10px rgba(var(--accent-rgb), .55); } 100% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0), 0 0 36px -10px rgba(var(--accent-rgb), 0); } }
-.wick-link { color: var(--mint); font-size: 15px; font-weight: 400; text-decoration: underline; text-decoration-color: rgba(240,185,11,.35); text-underline-offset: 5px; }
-.wick-link:hover { text-decoration-color: var(--mint); }
+.wick-link { --mx: 50%; --my: 50%; position: relative; color: var(--mint); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(240,185,11,.28); background: rgba(240,185,11,.05);
+  animation: wl-breathe 3.2s ease-in-out infinite; transition: border-color .25s ease, color .2s ease; }
+.wick-link::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
+  background: radial-gradient(140px circle at var(--mx) var(--my), rgba(240,185,11,.22), rgba(240,185,11,0) 70%); }
+.wick-link:hover::before, .wick-link:focus-visible::before { opacity: 1; }
+.wick-link:hover, .wick-link:focus-visible { border-color: rgba(240,185,11,.6); color: #ffd84a; outline: none; }
+.wick-link.hot { animation-duration: 1.8s; border-color: rgba(240,185,11,.5); }
+@keyframes wl-breathe { 0%,100% { box-shadow: 0 0 0 0 rgba(240,185,11,0), 0 0 18px -8px rgba(240,185,11,.25); }
+  50% { box-shadow: 0 0 0 3px rgba(240,185,11,.08), 0 0 30px -6px rgba(240,185,11,.55); } }
+@media (prefers-reduced-motion: reduce) { .wick-link, .wick-link.hot { animation: none; box-shadow: 0 0 24px -8px rgba(240,185,11,.45); } }
 @media (max-width: 760px) { .gf-grid, .gf-outs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .gf-grid { grid-template-columns: 1fr 1fr; margin: 0 -14px; } .gf-grid > :first-child { grid-column: 1 / -1; } .gf-cell { padding: 14px; } .gf-outs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px -14px 0; } .gf-out .v { font-size: 24px; } .wick-foot { flex-direction: column; gap: 6px; } }
 
@@ -390,8 +399,11 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
         setOut($("oWorst"), d.worst_pct, v => v.toFixed(1) + "%");
         setOut($("oSafe"), d.safe_lev, v => Math.round(v) + "x", "good");
         $("oMsg").textContent = pct === 0 ? `${L}x survived every hold.` : pct > 25 ? `${L}x got wicked out a lot.` : `${L}x mostly made it.`;
+        document.querySelector(".wick-link").classList.toggle("hot", pct > 25);
       } catch (e) { if (my === seq) $("oMsg").textContent = "Couldn't reach the server."; }
     }
+    const wl = document.querySelector(".wick-link");
+    wl.addEventListener("pointermove", e => { const r = wl.getBoundingClientRect(); wl.style.setProperty("--mx", (e.clientX - r.left) + "px"); wl.style.setProperty("--my", (e.clientY - r.top) + "px"); });
     lev.addEventListener("input", () => { hug(lev); later(); });
     sel.addEventListener("change", () => { hugSel(); run(); });
     fetch("/api/coins").then(r => r.json()).then(list => {
