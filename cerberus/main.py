@@ -27,6 +27,7 @@ from .liqfeed import Feed
 from .risk import assess
 from .protect import Protector
 from . import autosave as AS
+from . import holders as HOLD
 from . import binance as BN
 from .store import Store
 
@@ -606,6 +607,27 @@ class Bot:
     def ca(self):
         return (self.store.get("ca") or C.SITE_CA or "").strip()
 
+    def holder_ok(self, addr):
+        """In holders mode, auto-save only acts for wallets holding enough $CERBERUS. Tells the owner of the wallet once a day
+        when a save was skipped because they don't hold, so it never silently does nothing."""
+        if AS.ENABLED != "holders":
+            return True
+        rule = self.saver.rule(addr)
+        if not rule or not rule["on_"]:
+            return True                                    # nothing would happen anyway
+        if C.OWNER_CHAT_ID and str(rule["chat_id"]) == str(C.OWNER_CHAT_ID):
+            return True
+        ca = self.ca()
+        if ca and HOLD.is_holder(addr, ca):
+            return True
+        key = f"holdnote:{addr.lower()}"
+        if time.time() - float(self.store.get(key) or 0) > 86400:
+            with self.lock:
+                self.store.put(key, time.time())
+            self.send(rule["chat_id"], f"🔴 Bite hit and auto-save stayed off: <code>{_html.escape(short(addr))}</code> no longer holds "
+                                       f"{HOLD.HOLD_PCT:g}% of $CERBERUS. Your alerts keep coming.", html=True)
+        return False
+
     @staticmethod
     def ca_links(ca):
         return f"https://pancakeswap.finance/swap?chain=bsc&outputCurrency={ca}", f"https://dexscreener.com/bsc/{ca}"
@@ -722,6 +744,18 @@ class Bot:
         if BN.is_binance(w["address"]):
             return self.send(chat, "Auto-save works on Hyperliquid wallets only. Binance keys here are read-only, on purpose.", BACK_KB)
         addr, name = w["address"], short(w["address"], w["label"])
+        if AS.ENABLED == "holders" and not owner and sub not in ("off", "forget"):
+            ca = self.ca()
+            if not ca:
+                return self.send(chat, "🛡 <b>Auto-save opens to $CERBERUS holders at launch.</b>\nAlerts stay free for everyone. "
+                                       "Follow @CerberusERC20 for the launch.", BACK_KB, html=True)
+            held = HOLD.held_pct(addr, ca)
+            if not HOLD.is_holder(addr, ca):
+                have = "" if held is None else f"\nThis wallet holds {held:.3f}% right now."
+                return self.send(chat, f"🛡 <b>Auto-save is for $CERBERUS holders.</b>\n"
+                                       f"Hold at least {HOLD.HOLD_PCT:g}% of the supply in <code>{_html.escape(short(addr))}</code> on BSC "
+                                       f"(the same address as your Hyperliquid wallet), then send /autosave again.{have}\n\n"
+                                       f"Alerts stay free either way.", {"inline_keyboard": [self.ca_row(ca), [_b("◂  Menu", "menu")]]}, html=True)
         rule, ag = self.saver.rule(addr), self.saver.agent(addr)
         linked = bool(ag and ag["approved"])
         if sub == "max" and args[1:]:
@@ -997,6 +1031,8 @@ class Bot:
                             if note and C.OWNER_CHAT_ID:
                                 self.send(C.OWNER_CHAT_ID, note)
                             try:
+                                if not self.holder_ok(addr):
+                                    continue
                                 with self.lock:
                                     saved = self.saver.maybe_save(addr, pos)
                                 if saved:

@@ -37,7 +37,7 @@ create table if not exists autosave (address text primary key, chat_id text, on_
 create table if not exists saves (ts real, address text, coin text, pct real, detail text, ok int);
 """
 
-ENABLED = os.environ.get("CERB_AUTOSAVE", "off").lower()      # off | owner | on
+ENABLED = os.environ.get("CERB_AUTOSAVE", "off").lower()      # off | owner | holders | on
 VAULT = os.environ.get("CERB_VAULT_KEY", "")                     # 64 hex chars
 SLIPPAGE = float(os.environ.get("AUTOSAVE_SLIPPAGE", "0.03") or 0.03)
 
@@ -56,7 +56,7 @@ def available(chat=None):
         return False
     if ENABLED == "owner":
         return bool(C.OWNER_CHAT_ID) and str(chat) == str(C.OWNER_CHAT_ID)
-    return ENABLED == "on"
+    return ENABLED in ("on", "holders")      # "holders": anyone can set it up; it only acts for $CERBERUS holders
 
 
 def seal(plain: str) -> str:
