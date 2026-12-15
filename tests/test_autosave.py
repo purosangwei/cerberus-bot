@@ -133,7 +133,7 @@ class Ex3(Ex2):
 sv.start_link(111, addr); sv.db.execute("update agents set approved=1"); sv.set(addr, on_=1); sv.db.commit()
 r = sv.maybe_save(addr, iso, lambda ag, a: Ex3())
 ok("isolated: freed margin moved back in", refills and refills[-1][1] == "BTC" and abs(refills[-1][0] - 9.9) < 1e-9, refills)
-ok("isolated: tells the user liquidation moved", r and "Moved the freed $9.90" in r[1] and "now 9.1% away (was 3.5%)" in r[1], r)
+ok("isolated: tells the user liquidation moved", r and "Freed margin re-posted: $9.90" in r[1] and "now 9.1% away (was 3.5%)" in r[1], r)
 n = len(refills)
 sv.db.execute("delete from saves"); sv.db.commit()
 sv.maybe_save(addr, dict(iso, margin_type="cross"), lambda ag, a: Ex3())

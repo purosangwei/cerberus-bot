@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aegis · Hold the line.</title>
-<meta name="description" content="Free Telegram alerts before Hyperliquid or Binance Futures liquidates you. Hold $AEGIS and it also shields your position at 4%.">
-<meta property="og:title" content="Aegis · Hold the line">
-<meta property="og:description" content="Free alerts before Hyperliquid or Binance Futures liquidates you. Holders are shielded.">
+<title>Aegis · Perps risk layer</title>
+<meta name="description" content="Aegis is a perps risk layer: liquidation alerts for Hyperliquid and Binance Futures, with automated de-risking for holders.">
+<meta property="og:title" content="Aegis · Perps risk layer">
+<meta property="og:description" content="Free liquidation alerts. Holders are shielded through automated de-risking.">
 <meta property="og:image" content="https://underaegis.xyz/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -177,7 +177,7 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
 
 <main>
   <section class="hero"><div class="wrap">
-    <h1>Hold the line</h1>
+    <h1>Perps risk layer</h1>
     <div class="ring" id="today" aria-live="polite">
       <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="186" fill="none" stroke="rgba(170,179,194,.10)" stroke-width="2"/>
         <circle cx="200" cy="200" r="168" fill="none" stroke="rgba(170,179,194,.14)" stroke-width="10"/>
@@ -186,14 +186,14 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
       <div class="in"><b id="usd">$0</b><span class="sub">liquidated · last 24h</span></div>
     </div>
     <p class="big" id="count"></p>
-    <p class="lede">Aegis watches your Hyperliquid and Binance Futures positions and warns you on Telegram before the market takes them, with the smallest move that keeps you in. Alerts are free. Holders are shielded.</p>
+    <p class="lede">Aegis monitors Hyperliquid and Binance Futures positions and alerts on Telegram before liquidation, with the smallest fix that restores headroom. Alerts are free. Holders are shielded through automated de-risking.</p>
     <div class="acts"><a class="btn bot-link" href="https://t.me/AegisLiqBot">Launch bot</a><a class="btn ghost" href="#stress">Stress test</a></div>
     <p class="note">Hyperliquid needs only your address. Binance uses a read-only key.</p>
   </div></section>
 
   <section class="blk" id="breach"><div class="wrap">
     <div class="blk-h"><h2><i class="live" aria-hidden="true"></i>The Breach</h2><a href="https://t.me/AegisLiqs">Join the channel</a></div>
-    <div class="tiles" id="rows"><div class="empty">Watching every large order on Hyperliquid. Liquidations land here the moment they happen.</div></div>
+    <div class="tiles" id="rows"><div class="empty">Streaming large Hyperliquid liquidations in real time.</div></div>
   </div></section>
 
   <section class="blk" id="line"><div class="wrap">
@@ -205,16 +205,16 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
       <div class="ends"><span>Liquidation</span><span>20%</span></div>
     </div>
     <div class="lv">
-      <div style="--c:var(--blue)"><b>15%</b><h3>Watch</h3><p>The first heads-up. Sooner on a coin that moves a lot.</p></div>
-      <div style="--c:var(--brace)"><b>8%</b><h3>Brace</h3><p>About one normal two-hour move away. This is when you act.</p></div>
-      <div style="--c:var(--red)"><b>4%</b><h3>Shield</h3><p>Repeats every ten minutes and ignores mute. Holders get pulled back here.</p></div>
+      <div style="--c:var(--blue)"><b>15%</b><h3>Watch</h3><p>First alert. Scales earlier on high-volatility markets.</p></div>
+      <div style="--c:var(--brace)"><b>8%</b><h3>Brace</h3><p>Roughly one standard two-hour move from liquidation. Act here.</p></div>
+      <div style="--c:var(--red)"><b>4%</b><h3>Shield</h3><p>Repeats every ten minutes, bypasses mute. Triggers de-risking for holders.</p></div>
     </div>
   </div></section>
 
   <section class="blk" id="stress"><div class="wrap">
     <div class="blk-h"><h2>Stress test</h2><span class="k">last 30 days</span></div>
     <div class="stress wick">
-      <div class="intro"><p>Pick a coin, a side and your leverage. Every hour of the last month is treated as an entry and held for a day. You see how often it would have been wiped.</p></div>
+      <div class="intro"><p>Backtests a leveraged position over the last 30 days: every hourly candle is an entry, held for 24 hours. Returns the liquidation rate, the deepest adverse move and the highest leverage that held in 95% of entries.</p></div>
       <div>
         <form class="gf-grid" id="wickForm" autocomplete="off" novalidate>
           <label class="gf-cell c2"><span class="gf-lbl">Coin</span><select class="gf-val" id="wCoin"><option>ETH</option></select></label>
@@ -230,7 +230,7 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
             <div class="gf-cell out gf-out"><span class="gf-lbl">Deepest move</span><span class="v" id="oWorst">–</span><span class="gf-hint">against you in a day</span></div>
             <div class="gf-cell out gf-out"><span class="gf-lbl">Held up to</span><span class="v" id="oSafe">–</span><span class="gf-hint">in 95% of holds</span></div>
           </div>
-          <div class="wick-foot"><span id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/AegisLiqBot">Protect the real one</a></div>
+          <div class="wick-foot"><span id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/AegisLiqBot">Monitor a live position</a></div>
         </div>
       </div>
     </div>
@@ -239,15 +239,15 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
   <section class="blk"><div class="wrap">
     <div class="blk-h"><h2>Inside every alert</h2></div>
     <div class="rows2">
-      <div><h3>Countdown</h3><p>When price is closing in fast you see the pace and the time left, like 1.2% a minute and about six minutes to go.</p></div>
-      <div><h3>Exit plan</h3><p>The smallest fix across all your positions: trim ETH by 30% or add $480. It also shows how far the market has to fall to take the whole account.</p></div>
-      <div><h3>Adaptive</h3><p>4% means little on a coin that swings 10% an hour. Thresholds stretch to each coin's normal range.</p></div>
-      <div><h3>Read-only</h3><p>No sign-up and no private keys. Hyperliquid needs an address, Binance a read-only key that can't trade or withdraw.</p></div>
+      <div><h3>Countdown</h3><p>Rate of approach and projected time to liquidation, e.g. 1.2% per minute, ~6 minutes remaining.</p></div>
+      <div><h3>Exit plan</h3><p>The minimum adjustment across all positions to restore headroom: reduce ETH 30% or add $480 margin. Includes the market drawdown that would liquidate the account.</p></div>
+      <div><h3>Adaptive</h3><p>Thresholds scale to each market's realised volatility. 4% means little on a coin that moves 10% an hour.</p></div>
+      <div><h3>Read-only</h3><p>No sign-up, no private keys. Hyperliquid by address; Binance by read-only API key with no trading or withdrawal permissions.</p></div>
     </div>
 
     <div class="hold" id="holders">
-      <div><span class="k">For holders</span><h2 style="margin-top:14px">Hold $AEGIS.<br><em>Get pulled back from the edge.</em></h2></div>
-      <div><p>At Shield, Aegis trims just enough of your Hyperliquid position to put distance back between you and liquidation, then moves the freed margin back in. You approve it once from your wallet. It only ever reduces and it can never withdraw.</p>
+      <div><span class="k">For holders</span><h2 style="margin-top:14px">Holders are shielded<br><em>through automated de-risking.</em></h2></div>
+      <div><p>As liquidation nears, Aegis places a reduce-only order sized to restore a safe margin buffer, then re-posts the freed margin. Approved once from your wallet. Reduce-only, no withdrawal permissions.</p>
         <div class="token" id="token" hidden><span class="k">Contract · <span id="chain"></span></span>
           <div class="ca"><code id="ca"></code><button type="button" id="copy">Copy</button></div>
           <div class="links"><a class="btn" id="buy" href="#">Buy</a><a class="btn ghost" id="chart" href="#">Chart</a></div></div>
@@ -258,7 +258,7 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
 
 <footer><div class="wrap">
   <nav><a href="https://x.com/AegisLiq">X</a><a href="https://t.me/AegisHQ">Telegram</a><a href="https://t.me/AegisLiqs">The Breach</a><a class="bot-link" href="https://t.me/AegisLiqBot">Bot</a></nav>
-  <span>Alerts are a warning, not insurance.</span>
+  <span>Risk tooling, not insurance.</span>
 </div></footer>
 <script>
 const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" : "";   // preview site borrows live data
@@ -351,7 +351,7 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
         setOut($("oRate"), pct, v => Math.round(v) + "%", pct > 25 ? "bad" : pct > 5 ? "warn" : "good");
         setOut($("oWorst"), d.worst_pct, v => v.toFixed(1) + "%");
         setOut($("oSafe"), d.safe_lev, v => Math.round(v) + "x", "good");
-        $("oMsg").textContent = pct === 0 ? `${L}x held every time.` : pct > 25 ? `${L}x got wiped a lot.` : `${L}x mostly held.`;
+        $("oMsg").textContent = pct === 0 ? `${L}x: no liquidations.` : pct > 25 ? `${L}x: high liquidation rate.` : `${L}x: low liquidation rate.`;
         document.querySelector(".wick-link").classList.toggle("hot", pct > 25);
       } catch (e) { if (my === seq) $("oMsg").textContent = "Couldn't reach the server."; }
     }

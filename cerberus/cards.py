@@ -99,9 +99,9 @@ def alert_card(p, wallet, when):
     fill = max(2.0, min(100.0, dist / 20 * 100))
     pnl = p.get("pnl") or 0
     pnl_s = f"{'+' if pnl >= 0 else '−'}${abs(pnl):,.0f}"
-    line = {"warn": "Watch. Price is getting close to your liquidation.",
-            "danger": "Brace. Act now or add margin.",
-            "critical": "Shield. You are one move from liquidation.",
+    line = {"warn": "Watch. Liquidation distance narrowing.",
+            "danger": "Brace. Reduce size or add margin.",
+            "critical": "Shield. One normal move from liquidation.",
             "safe": "All clear."}[p["level"]]
     circ = 2 * 3.14159 * 150
     arc = circ * max(0.03, min(1.0, 1 - dist / 20))      # the ring fills as liquidation gets closer
@@ -207,7 +207,7 @@ def welcome_card():
     <div class="pill" style="color:{COLORS['bite']};border:1px solid color-mix(in srgb,{COLORS['bite']} 40%,transparent)">● SHIELD 4%</div>
   </div>
   </div>
-  <div class="foot" style="margin-top:0"><span>Hyperliquid &amp; Binance liquidation guard · read-only</span><span>/watch 0x…</span></div>
+  <div class="foot" style="margin-top:0"><span>Perps risk layer · Hyperliquid &amp; Binance · read-only</span><span>/watch 0x…</span></div>
 </div>"""
     return _doc(body)
 
@@ -384,7 +384,7 @@ def liq_card(ev, st, when):
     <div><div class="label">Liquidations</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px">{st.get('count', 0)}</div></div>
     <div><div class="label">Longs / shorts</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px"><span style="color:{COLORS['bite']}">{_usd(st.get('long_usd'))}</span> <span style="color:{COLORS['faint']}">/</span> <span style="color:{COLORS['mint']}">{_usd(st.get('short_usd'))}</span></div></div>
   </div>
-  <div class="foot"><span>Hold the line. Guard your wallet with Aegis.</span><span>Hyperliquid · {_e(when)}</span></div>
+  <div class="foot"><span>Perps risk layer. Monitor your positions with Aegis.</span><span>Hyperliquid · {_e(when)}</span></div>
 </div>"""
     return _doc(body)
 
@@ -492,7 +492,7 @@ def guard_panel():
     inner = (f"<div style='font-size:17px;letter-spacing:0.2em;color:{COLORS['faint']};font-weight:600;margin-bottom:14px'>THREE STEPS</div>"
              + step("01", "Paste your address", "Hyperliquid 0x…, or a Binance read-only key")
              + step("02", "Add a name", "Optional: main, degen, cold…")
-             + step("03", "Sleep", "Aegis checks every 20 seconds"))
+             + step("03", "Monitoring", "Polled every 20 seconds"))
     return _panel_doc("Guard", COLORS["mint"], "Read-only. Aegis never asks for a key.", inner)
 
 

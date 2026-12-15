@@ -206,7 +206,7 @@ class AutoSave:
         if self.killed or not rule or not rule["on_"] or not ag or not ag["approved"] or not available(rule["chat_id"]):
             return None
         if ag["valid_until"] < time.time():
-            return rule["chat_id"], "⚠️ Your auto-save approval has expired. Send /autosave to renew it."
+            return rule["chat_id"], "⚠️ Your de-risking approval has expired. Send /autosave to renew it."
         coin = pos["coin"]
         if self._recent(address, rule["cooldown_min"] * 60, coin) or self._recent(address, 86400) >= rule["per_day"]:
             return None
@@ -229,9 +229,9 @@ class AutoSave:
         if ok:
             got = f" at ~{filled['px']}" if filled else ""
             extra = self._refill(ex, address, pos, filled, sz)
-            return rule["chat_id"], (f"🛡 <b>Auto-save:</b> {detail}{got}.{extra}\n"
+            return rule["chat_id"], (f"🛡 <b>De-risked:</b> {detail}{got}.{extra}\n"
                                      f"<i>Aegis only ever reduces. /autosave to change or stop.</i>")
-        return rule["chat_id"], f"⚠️ Auto-save tried to close {pct}% of your {coin} {pos['side']} but Hyperliquid said: {str(res)[:160]}"
+        return rule["chat_id"], f"⚠️ De-risking tried to reduce {pct}% of your {coin} {pos['side']} but Hyperliquid said: {str(res)[:160]}"
 
     def _refill(self, ex, address, pos, filled, sz):
         """Isolated only: put the margin the close freed back into what's left, so liquidation actually moves away."""
@@ -255,7 +255,7 @@ class AutoSave:
             was = pos.get("dist_pct")
             moved = (f" Liquidation is now {now:.1f}% away" + (f" (was {was:.1f}%)" if was is not None else "") + "."
                      if now is not None else "")
-            return f"\nMoved the freed ${amt:,.2f} back in as margin.{moved}"
+            return f"\nFreed margin re-posted: ${amt:,.2f}.{moved}"
         except Exception as e:
             return f"\nCouldn't move the freed margin back in: {str(e)[:120]}"
 

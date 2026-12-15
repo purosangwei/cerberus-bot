@@ -74,7 +74,7 @@ _SPOT = {}
 
 
 HELP = """🛡  <b>A E G I S</b>
-<i>Hold the line.</i>
+<i>Perps risk layer.</i>
 Hyperliquid &amp; Binance Futures
 
 <blockquote>🔵  <b>WATCH</b>   ·  {0:g}% from liquidation
@@ -84,32 +84,32 @@ Hyperliquid &amp; Binance Futures
 <b>▸ Start</b>
 Hyperliquid  /watch <code>0xYourAddress name</code>
 Binance  /binance  <i>(read-only API key)</i>
-<i>Alerts are read-only and free.</i>
+<i>Read-only monitoring. Alerts are free.</i>
 
 <b>▸ Holders are shielded</b>
-Hold {3:g}% of $AEGIS and at 🔴 Shield Aegis closes just enough of your Hyperliquid position to pull you back. /autosave
-<i>Reduce-only. It can never withdraw.</i>
+Hold {3:g}% of $AEGIS for automated de-risking. At 🔴 Shield, Aegis places a reduce-only order sized to restore a safe margin buffer. /autosave
+<i>Reduce-only. No withdrawal permissions.</i>
 
 <b>▸ Commands</b>
 <pre>/status          positions now
-/list            wallets on guard
+/list            monitored wallets
 /levels 15 8 4   set your alerts
-/test ETH long 20x  wick test
-/unwatch name    stop guarding
-/autosave        holders: auto-save
+/test ETH long 20x  stress test
+/unwatch name    stop monitoring
+/autosave        holders: de-risking
 /binance forget  delete your Binance key</pre>
 
 <b>▸ Links</b>
 <a href="https://underaegis.xyz">Website</a>  ·  <a href="https://x.com/AegisLiq">X</a>  ·  <a href="https://t.me/AegisHQ">Chat</a>  ·  <a href="https://t.me/AegisLiqs">Live liqs</a>
 
-<code>checks every 20s · a warning, not insurance</code>"""
+<code>polls every 20s · risk tooling, not insurance</code>"""
 
 
-DESCRIPTION = ("🛡 Hold the line.\n\nAegis guards your Hyperliquid and Binance Futures positions.\n\n"
+DESCRIPTION = ("🛡 Aegis is a perps risk layer.\n\nLiquidation monitoring for Hyperliquid and Binance Futures.\n\n"
                "Hyperliquid: /watch your wallet address. No keys.\n"
                "Binance: /binance with a read-only API key.\n\n"
                "🔵 Watch at 15% from liquidation\n🟠 Brace at 8%\n🔴 Shield at 4%\n\n"
-               "Alerts are free. Holders are shielded: hold 0.1% of $AEGIS and at Shield it closes just enough of your Hyperliquid position to pull you back.\n\n"
+               "Alerts are free. Holders (0.1% of $AEGIS) are shielded: at Shield, Aegis places a reduce-only order sized to restore a safe margin buffer.\n\n"
                "🌐 underaegis.xyz\n𝕏 x.com/AegisLiq\n💬 @AegisHQ\n⚡️ @AegisLiqs")
 assert len(DESCRIPTION) <= 512, len(DESCRIPTION)  # Telegram refuses longer, silently keeping the old text
 
@@ -122,7 +122,7 @@ def _b(text, data, style=None):
 
 
 MAIN_KB = {"inline_keyboard": [
-    [_b("🛡  Guard a wallet", "guard", "success")],
+    [_b("🛡  Monitor a wallet", "guard", "success")],
     [_b("📊  Status", "status", "primary"), _b("👛  Wallets", "wallets")],
     [_b("⚙️  Levels", "levels"), _b("❔  Help", "help")]]}
 BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
@@ -130,10 +130,10 @@ GUARD_KB = {"inline_keyboard": [[_b("🟨  Binance", "binance")], [_b("◂  Menu
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
-WELCOME = ("🛡  <b>A E G I S</b>\n<i>Hold the line.</i>\n\n"
-           "Liquidation alerts for Hyperliquid and Binance Futures, free for everyone.\n"
-           "🔴 <b>Hold $AEGIS and it also saves you:</b> at Shield it closes just enough of your position to pull you back.\n\n"
-           "Tap a button to start.")
+WELCOME = ("🛡  <b>A E G I S</b>\n<i>Perps risk layer.</i>\n\n"
+           "Liquidation monitoring for Hyperliquid and Binance Futures. Alerts are free.\n"
+           "🔴 <b>Holders are shielded</b> through automated de-risking: as liquidation nears, Aegis places a reduce-only order sized to restore a safe margin buffer.\n\n"
+           "Select an option to begin.")
 MENU = "🛡  <b>A E G I S</b>  ·  <i>menu</i>"
 
 
@@ -285,8 +285,8 @@ def _health_server(port, bot=None):
                 with bot.lock:
                     code, body, chat = bot.saver.finish_link(str(d.get("t", "")), d.get("action"), d.get("signature") or {}, d.get("nonce"))
                 if chat:
-                    bot.send(chat, "🟢 <b>Auto-save is on.</b> If a position hits 🔴 Shield, Aegis will close just enough "
-                                   "of it to pull you back. /autosave to change or stop.", html=True)
+                    bot.send(chat, "🟢 <b>De-risking is on.</b> At 🔴 Shield, Aegis "
+                                   "places a reduce-only order sized to restore a safe margin buffer. /autosave to change or stop.", html=True)
                 return self._send(code, json.dumps(body).encode(), _TYPES[".json"])
             except Exception:
                 traceback.print_exc()
@@ -453,7 +453,7 @@ class Bot:
             ws = self.store.watches(chat)
         if not ws:
             return None, None
-        lines = ["<b>👛  On guard</b>", ""]
+        lines = ["<b>👛  Monitored</b>", ""]
         rows = []
         for w in ws:
             name = short(w["address"], w["label"])
@@ -539,7 +539,7 @@ class Bot:
                    f"{'🔴' if r['rate'] > 0.25 else '🟠' if r['rate'] > 0.05 else '🔵'} Liquidated in {r['rate'] * 100:.0f}% of 24h holds")
         safe = (f"Survives 95% of holds at <b>{r['safe_lev']}x</b> or less" if r["safe_lev"] >= 1
                 else "Even 1x got caught in 5%+ of holds")
-        txt = (f"🛡  <b>Wick test · {coin} {side} {lev:g}x</b>\n"
+        txt = (f"🛡  <b>Stress test · {coin} {side} {lev:g}x</b>\n"
                f"<i>Every hour of the last 30 days as an entry, held for 24h</i>\n\n"
                f"{verdict}\n"
                f"Worst 24h wick against you: <b>{r['worst_pct']:.1f}%</b>\n"
@@ -654,7 +654,7 @@ class Bot:
         if time.time() - float(self.store.get(key) or 0) > 86400:
             with self.lock:
                 self.store.put(key, time.time())
-            self.send(rule["chat_id"], f"🔴 Shield hit and auto-save stayed off: <code>{_html.escape(short(addr))}</code> no longer holds "
+            self.send(rule["chat_id"], f"🔴 Shield hit; de-risking skipped: <code>{_html.escape(short(addr))}</code> no longer holds "
                                        f"{HOLD.HOLD_PCT:g}% of $AEGIS. Your alerts keep coming.", html=True)
         return False
 
@@ -700,26 +700,26 @@ class Bot:
 
         # HQ intro: "coming soon" becomes the address
         intro = ("🛡 <b>Aegis</b>\n<i>Hold the line.</i>\n\n"
-                 "Aegis watches your Hyperliquid and Binance Futures positions and warns you on Telegram before you're liquidated: "
-                 "🔵 Watch at 15%, 🟠 Brace at 8%, 🔴 Shield at 4%, with the cheapest fix every time.\n\n"
-                 f"<b>Alerts are free. Holders are shielded:</b> hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield Aegis closes just enough "
-                 "of your Hyperliquid position to pull you back. Reduce-only, it can never withdraw.\n\n"
+                 "Aegis is a perps risk layer. It monitors Hyperliquid and Binance Futures positions and alerts at "
+                 "🔵 15%, 🟠 8% and 🔴 4% from liquidation, each with the smallest fix that restores headroom.\n\n"
+                 f"<b>Alerts are free. Holders are shielded</b> through automated de-risking: hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield, Aegis "
+                 "places a reduce-only order sized to restore a safe margin buffer. Reduce-only, no withdrawal permissions.\n\n"
                  f"<b>$AEGIS</b> on BSC\n{code}\n\n"
                  "🤖 @AegisLiqBot\n⚡️ Live liquidations: @AegisLiqs\n𝕏 @AegisLiq\n🌐 underaegis.xyz")
         r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": C.HQ_INTRO_MSG, "caption": intro, "parse_mode": "HTML",
-                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/AegisLiqBot?start=hq"}],
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=hq"}],
                                      [{"text": "Website", "url": "https://underaegis.xyz/"}, {"text": "X", "url": "https://x.com/AegisLiq"}]]}})
         if "not modified" in str(r.get("description", "")):
             r = {"ok": True}
         step("HQ intro updated", r)
 
         # HQ launch post, pinned with a notification. A second /setca (a typo fixed) edits it instead of posting again.
-        post = (f"🛡 <b>$AEGIS is live on BSC</b>\n<i>Hold the line.</i>\n\n{code}\n\n"
+        post = (f"🛡 <b>$AEGIS is live on BSC</b>\n<i>Perps risk layer.</i>\n\n{code}\n\n"
                 "<b>Alerts are free. Holders are shielded.</b>\n"
-                "Aegis warns anyone at 🔵 15%, 🟠 8% and 🔴 4% from liquidation on Hyperliquid and Binance Futures. "
-                f"Hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield it also acts: it closes just enough of your Hyperliquid "
-                "position to pull you back. Reduce-only, and it can never withdraw.")
-        kb = {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/AegisLiqBot?start=hq"}]]}
+                "Aegis monitors Hyperliquid and Binance Futures positions and alerts at 🔵 15%, 🟠 8% and 🔴 4% from liquidation. "
+                f"Holders of {HOLD.HOLD_PCT:g}% of $AEGIS get automated de-risking: at 🔴 Shield, Aegis "
+                "places a reduce-only order sized to restore a safe margin buffer. Reduce-only, no withdrawal permissions.")
+        kb = {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=hq"}]]}
         old = self.store.get("hq_launch_msg")
         if old:
             r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": int(old), "caption": post, "parse_mode": "HTML", "reply_markup": kb})
@@ -740,15 +740,14 @@ class Bot:
                 step("HQ launch post", r)
 
         # Breach pinned welcome: add the address and a Buy row
-        uw = ("Welcome to The Breach.\nEvery big liquidation on Hyperliquid lands here, live.\n"
-              "Aegis holds the line for you: guard your Hyperliquid wallet or Binance Futures account with @AegisLiqBot "
-              "and get warned at 15%, 8% and 4% before you're next.\n\n"
-              f"<b>Alerts are free. Holders are shielded:</b> hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield Aegis closes just enough "
-              "of your Hyperliquid position to pull you back.\n\n"
+        uw = ("The Breach.\nLive feed of large Hyperliquid liquidations.\n"
+              "Monitor your own positions with @AegisLiqBot: alerts at 15%, 8% and 4% from liquidation, Hyperliquid and Binance Futures.\n\n"
+              f"<b>Alerts are free. Holders are shielded</b> through automated de-risking: hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield, Aegis "
+              "places a reduce-only order sized to restore a safe margin buffer.\n\n"
               f"<b>$AEGIS</b> on BSC\n{code}")
         r = self.tg("editMessageText", {"chat_id": C.FEED_CHAT, "message_id": C.UW_PIN_MSG, "text": uw, "parse_mode": "HTML",
                     "link_preview_options": {"is_disabled": True},
-                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/AegisLiqBot?start=underworld"}],
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=underworld"}],
                                      [{"text": "Website", "url": "https://underaegis.xyz/"}]]}})
         if "not modified" in str(r.get("description", "")):
             r = {"ok": True}
@@ -764,9 +763,9 @@ class Bot:
             self.saver.killed = sub == "kill"
             return self.send(chat, "🛑 Auto-save stopped for everyone." if self.saver.killed else "Auto-save running again.")
         if not AS.available(chat):
-            return self.send(chat, "🛡 <b>Auto-save is coming soon.</b>\nWhen your position hits 🔴 Shield, Aegis will close "
-                                   "just enough of it to pull you back from liquidation. You approve it once from your own "
-                                   "wallet, it can only ever reduce, and it can't withdraw a cent.", BACK_KB, html=True)
+            return self.send(chat, "🛡 <b>Automated de-risking is coming soon.</b>\nAt 🔴 Shield, Aegis will "
+                                   "places a reduce-only order sized to restore a safe margin buffer. You approve it once from your own "
+                                   "wallet. Reduce-only, no withdrawal permissions.", BACK_KB, html=True)
         ws = self.store.watches(chat)
         if not ws:
             return self.send(chat, "Guard a wallet first: /watch 0xYourAddress", BACK_KB)
@@ -945,7 +944,7 @@ class Bot:
                 {"command": "ca", "description": "$AEGIS contract address"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Aegis works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Hold the line. Free liquidation alerts. Hold $AEGIS and it saves you at Shield. underaegis.xyz"}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Perps risk layer. Free liquidation alerts. Holders get automated de-risking. underaegis.xyz"}, timeout=15)
             r = _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
             if not r.json().get("ok"):
                 print("[bot] setMyDescription refused:", r.text[:200])

@@ -36,7 +36,7 @@ ok("HQ intro, launch post, pin, Breach", m == ["editMessageCaption", "sendPhoto"
 ok("site value set", bot.ca() == CA)
 ok("intro has the address, no 'coming soon'", CA in tg[0][1]["caption"] and "coming soon" not in tg[0][1]["caption"])
 ok("pin notifies", tg[2][1]["disable_notification"] is False and tg[2][1]["message_id"] == 555)
-ok("Breach keeps its text and gains the address", "Welcome to The Breach." in tg[3][1]["text"] and CA in tg[3][1]["text"])
+ok("Breach keeps its text and gains the address", "The Breach." in tg[3][1]["text"] and CA in tg[3][1]["text"])
 ok("menu has Buy row", any("outputCurrency=" + CA in b.get("url", "") for r in M.MAIN_KB["inline_keyboard"] for b in r))
 tg.clear(); CA2 = "0x" + "cd" * 20; bot.handle(42, f"/setca {CA2}")
 m = [x[0] for x in tg]
