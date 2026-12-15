@@ -21,16 +21,17 @@
 @font-face { font-family: Manrope; src: url(/assets/fonts/manrope-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: Manrope; src: url(/assets/fonts/manrope-700.woff2) format("woff2"); font-weight: 700 800; font-display: swap; }
 @font-face { font-family: Michroma; src: url(/assets/fonts/michroma.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Pct; src: url(/assets/fonts/manrope-600.woff2) format("woff2"); unicode-range: U+0025; font-weight: 100 900; }
 :root {
   --abyss: #050608; --deep: #0d1118; --tide: #0f1a2e; --line: rgba(170,179,194,.12);
   --fg: #eef1f6; --muted: #aab3c2; --faint: #6f7888;
   --mint: #3d8bff; --growl: #3d8bff; --bark: #ff8a3d; --bite: #ff4d5e; --safe: #0ecb81;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-synthesis: none; }
 [hidden] { display: none !important; }
 html { background: var(--abyss); }
 body {
-  font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: var(--fg); min-height: 100vh;
+  font-family: Pct, Michroma, ui-sans-serif, system-ui, sans-serif; color: var(--fg); min-height: 100vh;
   background: radial-gradient(90% 60% at 72% 0%, rgba(20,40,80,.85), rgba(10,16,30,.55) 45%, transparent 75%), var(--abyss);
   -webkit-font-smoothing: antialiased; line-height: 1.5; font-weight: 300;
 }

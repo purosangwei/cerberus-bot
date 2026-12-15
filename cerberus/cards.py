@@ -50,7 +50,7 @@ import os as _os
 # Manrope for text and Michroma for the wordmark (both SIL Open Font License), bundled so cards render without network
 _FD = _os.path.join(_os.path.dirname(__file__), "assets", "fonts")
 FONT = {"family": "Manrope", "file": None,
-        "weights": {w: _os.path.join(_FD, f"manrope-{w}.woff2") for w in (400, 500, 600, 700, 800)},
+        "weights": {w: _os.path.join(_FD, "michroma.woff2") for w in (400, 500, 600, 700, 800)},   # Michroma throughout
         "brand": _os.path.join(_FD, "michroma.woff2")}
 
 
@@ -67,14 +67,17 @@ def _doc(body):
         if FONT.get("weights"):
             face = "".join(f"@font-face {{ font-family: 'CardFont'; src: url(data:font/woff2;base64,{b64(f)}) format('woff2'); font-weight: {w}; }}"
                            for w, f in FONT["weights"].items())
+            pct = _os.path.join(_FD, "manrope-600.woff2")   # Michroma's % reads like "o/o"; take that one glyph from Manrope
+            face += (f"@font-face {{ font-family: 'PctFont'; src: url(data:font/woff2;base64,{b64(pct)}) format('woff2'); "
+                     f"font-weight: 100 900; unicode-range: U+0025; }}")   # only the % sign; everything else falls through to CardFont
             if FONT.get("brand"):
                 face += (f"@font-face {{ font-family: 'BrandFont'; src: url(data:font/woff2;base64,{b64(FONT['brand'])}) format('woff2'); }}"
-                         ".brand { font-family: 'BrandFont' !important; font-weight: 400 !important; letter-spacing: 0.3em !important; }")
+                         "* { font-synthesis: none !important; } .brand { font-family: 'BrandFont' !important; font-weight: 400 !important; letter-spacing: 0.3em !important; }")
         else:
             face = (f"@font-face {{ font-family: 'CardFont'; src: url(data:font/woff2;base64,{b64(FONT['file'])}) format('woff2'); "
                     f"font-weight: 100 900; }}")
-        css = face + css.replace('"Inter Display", "Inter"', "'CardFont'").replace('"Inter", sans-serif', "'CardFont', sans-serif").replace('"Inter"', "'CardFont'")
-        body = body.replace("'Inter Display','Inter'", "'CardFont'").replace("'Inter'", "'CardFont'")
+        css = face + css.replace('"Inter Display", "Inter"', "'PctFont','CardFont'").replace('"Inter", sans-serif', "'PctFont','CardFont', sans-serif").replace('"Inter"', "'PctFont','CardFont'")
+        body = body.replace("'Inter Display','Inter'", "'PctFont','CardFont'").replace("'Inter'", "'PctFont','CardFont'")
     return f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head><body>{body}</body></html>"
 
 
@@ -121,8 +124,8 @@ def alert_card(p, wallet, when):
           stroke-dasharray="{arc:.0f} {circ:.0f}" transform="rotate(-90 170 170)" style="filter:drop-shadow(0 0 10px {color})"/>
       </svg>
       <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
-        <div class="num count" data-v="{dist:.1f}" data-from="20" data-dec="1" data-suf="%" style="font:800 88px/1 'Inter Display','Inter';letter-spacing:-0.03em">{dist:.1f}%</div>
-        <div class="label" style="margin-top:10px">from liquidation</div>
+        <div class="num count" data-v="{dist:.1f}" data-from="20" data-dec="1" data-suf="%" style="font:800 64px/1 'Inter Display','Inter';letter-spacing:-0.03em">{dist:.1f}%</div>
+        <div class="label" style="margin-top:10px;font-size:13px;letter-spacing:0.12em">from liquidation</div>
       </div>
     </div>
   </div>
@@ -496,7 +499,7 @@ def guard_panel():
 def levels_panel(warn, danger, critical):
     col = lambda v, label, c, what: f"""
     <div style="flex:1;text-align:center">
-      <div style="font-size:92px;font-weight:800;line-height:1;color:{c};font-variant-numeric:tabular-nums">{v:g}%</div>
+      <div style="font-size:62px;font-weight:800;line-height:1;color:{c};font-variant-numeric:tabular-nums">{v:g}%</div>
       <div style="font-size:22px;font-weight:700;letter-spacing:0.2em;color:{COLORS['fg']};margin-top:18px">{label}</div>
       <div style="font-size:19px;line-height:1.35;color:{COLORS['muted']};margin-top:10px">{what}</div>
     </div>"""
