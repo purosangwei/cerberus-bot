@@ -106,12 +106,12 @@ Hold {3:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough of your Hy
 
 
 DESCRIPTION = ("🐕 Don't wake up liquidated.\n\nCerberus guards your Hyperliquid and Binance Futures positions.\n\n"
-               "Hyperliquid: send /watch with your wallet address. No keys.\n"
-               "Binance: send /binance with a read-only API key.\n\n"
+               "Hyperliquid: /watch your wallet address. No keys.\n"
+               "Binance: /binance with a read-only API key.\n\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
-               "Alerts are free. Hold 0.1% of $CERBERUS and at Bite it also saves you: it closes just enough of your Hyperliquid position to pull you back. Reduce-only, never withdraws.\n\n"
-               "Near liquidation it checks every 5 seconds.\n\n"
+               "Alerts are free. Holders get saved: hold 0.1% of $CERBERUS and at Bite it closes just enough of your Hyperliquid position to pull you back.\n\n"
                "🌐 app-cerber.us\n𝕏 x.com/cerberuShield\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
+assert len(DESCRIPTION) <= 512, len(DESCRIPTION)  # Telegram refuses longer, silently keeping the old text
 
 def _b(text, data, style=None):
     # style: "success" (green), "primary" (blue) or "danger" (red); none = Telegram's default grey
@@ -943,7 +943,9 @@ class Bot:
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
             _S.post(self.api + "/setMyShortDescription", json={"short_description": "Don't wake up liquidated. Free liquidation alerts. Hold $CERBERUS and it saves you at Bite. app-cerber.us"}, timeout=15)
-            _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
+            r = _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
+            if not r.json().get("ok"):
+                print("[bot] setMyDescription refused:", r.text[:200])
         except Exception:
             traceback.print_exc()
 
