@@ -223,6 +223,7 @@ class AutoSave:
             filled = _filled(res)
         except Exception as e:
             ok, res, filled = False, {"error": str(e)}, None
+        print(f"derisk {address[:8]} {coin} {pct}% ok={ok} {str(res)[:160]}", flush=True)
         self.db.execute("insert into saves values (?,?,?,?,?,?)", (time.time(), address, coin, pct,
                                                                   json.dumps(res)[:500], 1 if ok else 0))
         self.db.commit()
@@ -240,12 +241,20 @@ class AutoSave:
         try:
             done = float(filled["sz"]) if filled else sz
             freed = (pos.get("margin_used") or 0) * min(done / pos["size"], 1.0)
-            st = ex.info.user_state(address)
-            free = float(st.get("withdrawable") or 0)
+            free = 0.0
+            for i in range(6):          # the released margin can take a moment to show as free balance
+                st = ex.info.user_state(address)
+                free = float(st.get("withdrawable") or 0)
+                if free >= min(freed, 1.0) * 0.99 and free >= 1:
+                    break
+                time.sleep(0.8)
             amt = math.floor(min(freed, free) * 0.99 * 100) / 100
+            print(f"refill {address[:8]} {pos['coin']} freed={freed:.2f} free={free:.2f} amt={amt:.2f}", flush=True)
             if amt < 1:
-                return ""
+                return (f"\nThe freed margin (${freed:,.2f}) wasn't available to re-post, so liquidation distance is unchanged. "
+                        f"Add margin or reduce further.")
             res = ex.update_isolated_margin(amt, pos["coin"])
+            print(f"refill {address[:8]} {pos['coin']} result={str(res)[:160]}", flush=True)
             if not (isinstance(res, dict) and res.get("status") == "ok"):
                 return f"\nCouldn't move the freed margin back in: {str(res)[:120]}"
             self.db.execute("insert into saves values (?,?,?,?,?,?)",
