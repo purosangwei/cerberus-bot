@@ -281,6 +281,7 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
   async function tick() {
     try {
       const s = await (await fetch(API + "/api/stats", { cache: "no-store" })).json();
+      if (API) { delete s.bot; delete s.ca; }   // borrowed data: never show another bot or contract
       if (s.bot) document.querySelectorAll(".bot-link").forEach(a => a.href = "https://t.me/" + s.bot + "?start=site");
       const u24 = s.usd_24h ?? s.usd ?? 0, n24 = s.count_24h ?? s.count ?? 0;
       countTo($("usd"), shownUsd, u24); shownUsd = u24;
