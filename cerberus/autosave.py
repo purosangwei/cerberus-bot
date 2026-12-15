@@ -241,22 +241,21 @@ class AutoSave:
         try:
             done = float(filled["sz"]) if filled else sz
             freed = (pos.get("margin_used") or 0) * min(done / pos["size"], 1.0)
-            free = 0.0
-            for i in range(6):          # the released margin can take a moment to show as free balance
-                st = ex.info.user_state(address)
-                free = float(st.get("withdrawable") or 0)
-                if free >= min(freed, 1.0) * 0.99 and free >= 1:
+            # Hyperliquid's "withdrawable" reads 0 on unified accounts even when there is free USDC, so don't gate on it:
+            # ask for the freed amount, and if Hyperliquid refuses, try half, then a quarter.
+            time.sleep(0.8)
+            res, amt = None, 0.0
+            for share in (0.99, 0.5, 0.25):
+                amt = math.floor(freed * share * 100) / 100
+                if amt < 1:
                     break
-                time.sleep(0.8)
-            amt = math.floor(min(freed, free) * 0.99 * 100) / 100
-            print(f"refill {address[:8]} {pos['coin']} freed={freed:.2f} free={free:.2f} amt={amt:.2f}", flush=True)
-            if amt < 1:
-                return (f"\nThe freed margin (${freed:,.2f}) wasn't available to re-post, so liquidation distance is unchanged. "
-                        f"Add margin or reduce further.")
-            res = ex.update_isolated_margin(amt, pos["coin"])
-            print(f"refill {address[:8]} {pos['coin']} result={str(res)[:160]}", flush=True)
+                res = ex.update_isolated_margin(amt, pos["coin"])
+                print(f"refill {address[:8]} {pos['coin']} freed={freed:.2f} try={amt:.2f} result={str(res)[:160]}", flush=True)
+                if isinstance(res, dict) and res.get("status") == "ok":
+                    break
             if not (isinstance(res, dict) and res.get("status") == "ok"):
-                return f"\nCouldn't move the freed margin back in: {str(res)[:120]}"
+                return (f"\nThe freed margin (${freed:,.2f}) couldn't be re-posted, so liquidation distance is unchanged. "
+                        f"Add margin or reduce further.")
             self.db.execute("insert into saves values (?,?,?,?,?,?)",
                             (time.time(), address, pos["coin"], 0, json.dumps({"refill": amt})[:500], -1))
             self.db.commit()

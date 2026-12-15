@@ -119,7 +119,7 @@ class Info2(Info):
     def user_state(self, a):
         Info2.n += 1
         return {"withdrawable": "40", "assetPositions": [{"position": {"coin": "BTC", "szi": "0.002",
-                "positionValue": "88", "liquidationPx": "40000" if Info2.n > 1 else "42500"}}]}
+                "positionValue": "88", "liquidationPx": "40000"}}]}
 class Ex2(Ex):
     info = Info2()
     def update_isolated_margin(self, amt, coin):
@@ -140,11 +140,11 @@ sv.maybe_save(addr, dict(iso, margin_type="cross"), lambda ag, a: Ex3())
 ok("cross: no refill", len(refills) == n)
 sv.db.execute("delete from saves"); sv.db.commit()
 class Ex4(Ex3):
-    class info(Info2):
-        def user_state(self, a): return {"withdrawable": "3", "assetPositions": []}
-    info = info()
-sv.maybe_save(addr, iso, lambda ag, a: Ex4())
-ok("refill never more than is free", refills[-1][0] == 2.97, refills[-1])
+    def update_isolated_margin(self, amt, coin):        # Hyperliquid refuses anything over $5 of free balance
+        refills.append((amt, coin))
+        return {"status": "ok", "response": {"type": "default"}} if amt <= 5 else {"status": "err", "response": "Insufficient margin"}
+r4 = sv.maybe_save(addr, iso, lambda ag, a: Ex4())
+ok("refused refill retries smaller", [x[0] for x in refills[-2:]] == [9.9, 5.0] and "re-posted: $5.00" in r4[1], (refills[-2:], r4))
 
 AS.ENABLED = "owner"
 ok("owner mode: only the owner", not AS.available(222))
