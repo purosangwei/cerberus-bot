@@ -680,9 +680,9 @@ class Bot:
         intro = ("🛡 <b>Cerberus</b>\n<i>Don't wake up liquidated.</i>\n\n"
                  "Cerberus watches your Hyperliquid and Binance Futures positions and warns you on Telegram before you're liquidated: "
                  "🟡 Growl at 15%, 🟠 Bark at 8%, 🔴 Bite at 4%, with the cheapest fix every time.\n\n"
-                 "Hyperliquid needs only your wallet address. Binance takes a read-only API key. Nothing that can trade or withdraw.\n\n"
-                 f"<b>$CERBERUS</b> on BSC\n{code}\n"
-                 f"Alerts are free. Hold {HOLD.HOLD_PCT:g}% and Cerberus also saves you at 🔴 Bite.\n\n"
+                 f"<b>Alerts are free. Holders get saved:</b> hold {HOLD.HOLD_PCT:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough "
+                 "of your Hyperliquid position to pull you back. Reduce-only, it can never withdraw.\n\n"
+                 f"<b>$CERBERUS</b> on BSC\n{code}\n\n"
                  "🤖 @CerberusShieldBot\n⚡️ Live liquidations: @CerberusUnderworld\n𝕏 @cerberuShield\n🌐 app-cerber.us")
         r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": C.HQ_INTRO_MSG, "caption": intro, "parse_mode": "HTML",
                     "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=hq"}],
@@ -721,6 +721,8 @@ class Bot:
         uw = ("Welcome to The Underworld.\nEvery big liquidation on Hyperliquid lands here, live.\n"
               "Cerberus guards the gate: guard your Hyperliquid wallet or Binance Futures account with @CerberusShieldBot "
               "and get warned at 15%, 8% and 4% before you're next.\n\n"
+              f"<b>Alerts are free. Holders get saved:</b> hold {HOLD.HOLD_PCT:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough "
+              "of your Hyperliquid position to pull you back.\n\n"
               f"<b>$CERBERUS</b> on BSC\n{code}")
         r = self.tg("editMessageText", {"chat_id": C.FEED_CHAT, "message_id": C.UW_PIN_MSG, "text": uw, "parse_mode": "HTML",
                     "link_preview_options": {"is_disabled": True},
