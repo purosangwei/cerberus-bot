@@ -64,7 +64,7 @@ ok("fallback text reads plainly", "every position" in edge.fix_text(p2) or "clos
 # describe shows the swing
 p = {"coin": "SOL", "side": "long", "lev": 10, "margin_type": "cross", "mark": 100, "liq": 97, "dist_pct": 3.0,
      "pnl": -50, "level": "danger", "swing": 4.0}
-ok("describe says a normal swing reaches liquidation", "one swing reaches" in describe(p), describe(p))
+ok("describe says a normal swing reaches liquidation", "one swing reaches" in describe(p).lower(), describe(p))
 
 # wick test
 down = candles(720, 2.0, drift=-0.002)

@@ -92,6 +92,8 @@ def fmt_px(x):
 
 
 def describe(pos):
+    """Alert body: the headline number first, the prices under it, then one line each for pace, swing and fix,
+    separated by a blank line so it reads at a glance."""
     if pos["dist_pct"] is None:
         d = "no liquidation price"
     elif pos["dist_pct"] > 100:
@@ -99,21 +101,25 @@ def describe(pos):
     else:
         d = f"{pos['dist_pct']:.1f}% from liquidation"
     lev = f" {pos['lev']}x" if pos.get("lev") else ""
-    out = (f"{ICON[pos['level']]} {pos['coin']} {pos['side']}{lev} {pos['margin_type']}: "
-           f"mark {fmt_px(pos['mark'])}, liq {fmt_px(pos['liq'])} ({d}), PnL {pos['pnl']:+,.0f}")
+    iso = " isolated" if pos.get("margin_type") == "isolated" else ""
+    out = (f"{ICON[pos['level']]} {pos['coin']} {pos['side']}{lev}{iso} · {d}\n"
+           f"mark {fmt_px(pos['mark'])} · liq {fmt_px(pos['liq'])} · PnL {pos['pnl']:+,.0f}")
+    extra = []
     if pos.get("eta"):
-        out += f"\n⏱ Closing {pos['eta']['speed']:.1f}%/min · liquidation in {fmt_eta(pos['eta']['eta_min'])}"
+        extra.append(f"⏱ Liquidation in {fmt_eta(pos['eta']['eta_min'])} at this pace ({pos['eta']['speed']:.1f}% a minute)")
     if pos.get("swing") and pos["dist_pct"] is not None and pos["dist_pct"] <= 100:
         n = pos["dist_pct"] / pos["swing"]
-        out += (f"\n〰 A normal 2h swing on {pos['coin']} is {pos['swing']:.1f}% · "
-                + ("one swing reaches your liquidation" if n <= 1 else f"you're {n:.1f} swings away"))
+        extra.append("〰 " + ("Just one swing reaches your liquidation (a normal 2h move)" if n <= 1
+                              else f"{n:.1f} normal swings away ({pos['coin']} moves {pos['swing']:.1f}% in 2h)"))
     if pos.get("fix"):
         f = pos["fix"]
         if "cut" in f:
             from .edge import fix_text
-            out += "\n" + fix_text(f)
+            extra.append(fix_text(f))
         else:
-            out += f"\n🩹 Add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
+            extra.append(f"🩹 Add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%")
+    if extra:
+        out += "\n\n" + "\n".join(extra)
     return out
 
 
