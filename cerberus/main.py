@@ -396,7 +396,7 @@ class Bot:
 
     # ---------------------------------------------------------------- menu screens (image + buttons)
     def panel(self, name, html_fn):
-        return cards.render_cached(name, html_fn(), os.path.join(C.DATA_DIR, "img"))
+        return cards.render_cached(name, html_fn(), os.path.join(C.DATA_DIR, "img_aegis"))
 
     def send_photo(self, chat, path, caption, kb):
         try:
@@ -436,7 +436,7 @@ class Bot:
         return (C.WARN_PCT, C.DANGER_PCT, C.CRITICAL_PCT)
 
     def levels_img(self, lv):
-        return cards.render_cached("levels2_" + "_".join(f"{x:g}" for x in lv), cards.levels_panel(*lv), os.path.join(C.DATA_DIR, "img"))
+        return cards.render_cached("levels2_" + "_".join(f"{x:g}" for x in lv), cards.levels_panel(*lv), os.path.join(C.DATA_DIR, "img_aegis"))
 
     def levels_caption(self, lv):
         return f"🎚  Alerts at <b>{lv[0]:g}%</b> · <b>{lv[1]:g}%</b> · <b>{lv[2]:g}%</b> from liquidation.\nPick a preset, or send <code>/levels 12 6 3</code>"

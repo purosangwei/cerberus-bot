@@ -18,9 +18,21 @@ create table if not exists meta (k text primary key, v text);
 class Store:
     def __init__(self, path=None):
         os.makedirs(C.DATA_DIR, exist_ok=True)
-        self.db = sqlite3.connect(path or os.path.join(C.DATA_DIR, "cerberus.db"), check_same_thread=False)
+        path = path or os.path.join(C.DATA_DIR, "aegis.db")
+        fresh = not os.path.exists(path)
+        self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        old = os.path.join(os.path.dirname(path), "cerberus.db")
+        if fresh and os.path.exists(old):
+            # Aegis starts clean on the shared disk; only the market-wide liquidation history comes across
+            try:
+                src = sqlite3.connect(old)
+                for k, v in src.execute("select k, v from settings where k in ('liqhours', 'liqstats')"):
+                    self.db.execute("insert or replace into settings values (?,?)", (k, v))
+                self.db.commit(); src.close()
+            except Exception as e:
+                print("liq history copy skipped:", e, flush=True)
 
     # watches
     def add_watch(self, chat, address, label=""):
