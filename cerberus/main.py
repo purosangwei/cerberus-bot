@@ -660,7 +660,7 @@ class Bot:
 
     @staticmethod
     def ca_links(ca):
-        return f"https://pancakeswap.finance/swap?chain=bsc&outputCurrency={ca}", f"https://dexscreener.com/bsc/{ca}"
+        return f"https://flap.sh/bnb/{ca.lower()}", f"https://gmgn.ai/bsc/token/{ca}"
 
     def ca_row(self, ca):
         buy, chart = self.ca_links(ca)
@@ -669,7 +669,7 @@ class Bot:
     def apply_ca_menu(self):
         """Adds the Buy and Chart row to the bot's main menu, once there's a contract address."""
         ca = self.ca()
-        rows = [r for r in MAIN_KB["inline_keyboard"] if not (r and "url" in r[0] and "outputCurrency=" in r[0]["url"])]
+        rows = [r for r in MAIN_KB["inline_keyboard"] if not (r and "url" in r[0] and ("flap.sh/bnb/" in r[0]["url"] or "outputCurrency=" in r[0]["url"]))]
         if ca:
             rows.insert(1, self.ca_row(ca))
         MAIN_KB["inline_keyboard"] = rows

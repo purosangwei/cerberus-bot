@@ -310,7 +310,7 @@ const API = /aegis-preview\.onrender\.com$/.test(location.hostname) ? "https://c
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Aegis is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC");
-        $("buy").href = s.buy || ("https://pancakeswap.finance/swap?chain=bsc&outputCurrency=" + s.ca); $("chart").href = "https://dexscreener.com/bsc/" + s.ca; }
+        $("buy").href = s.buy || ("https://flap.sh/bnb/" + s.ca.toLowerCase()); $("chart").href = "https://gmgn.ai/bsc/token/" + s.ca; }
       breach.feed((s.recent || []).slice().sort((x, y) => y.t - x.t));
       first = false;
     } catch (e) { /* keep the last good view */ }
