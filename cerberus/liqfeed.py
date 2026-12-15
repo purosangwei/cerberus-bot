@@ -78,6 +78,9 @@ class Feed:
         for k in [k for k in self.hours if k <= now - 24]:
             del self.hours[k]
         bigs = [v[2] for v in self.hours.values() if len(v) > 2 and v[2]]
+        tb = self.stats.get("biggest")   # today's biggest also counts while it's under 24 hours old
+        if tb and time.time() - tb.get("t", 0) / 1000 < 86400:
+            bigs.append(tb)
         big = max(bigs, key=lambda e: e["usd"]) if bigs else None
         return sum(v[0] for v in self.hours.values()), sum(v[1] for v in self.hours.values()), big
 
