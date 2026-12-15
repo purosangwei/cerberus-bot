@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Cerberus · Auto-save</title>
+<title>Aegis · Auto-save</title>
 <link rel="icon" href="/assets/profile.png">
 <style>
 @font-face { font-family: Oxanium; src: url(/assets/Oxanium.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
@@ -44,7 +44,7 @@ button:disabled { filter: grayscale(.6) brightness(.7); cursor: default; box-sha
   <h1>Turn on auto-save</h1>
   <p class="who" id="who">Checking your link…</p>
   <ul>
-    <li><i>✓</i>At 🔴 Bite, Cerberus closes just enough of the position to pull you back.</li>
+    <li><i>✓</i>At 🔴 Shield, Aegis closes just enough of the position to pull you back.</li>
     <li><i>✓</i>Reduce-only. It never opens or adds to a trade.</li>
     <li><i>✓</i>It can't withdraw or move your funds. Hyperliquid API wallets can't.</li>
     <li><i>✓</i>Undo any time: /autosave forget, or remove "cerberus" in Hyperliquid › API.</li>
@@ -70,7 +70,7 @@ fetch("/api/link?t=" + encodeURIComponent(t)).then(r => r.json()).then(d => {
   } else {
     $("go").disabled = false;
   }
-}).catch(() => { $("who").textContent = "Couldn't reach Cerberus. Refresh to try again."; });
+}).catch(() => { $("who").textContent = "Couldn't reach Aegis. Refresh to try again."; });
 
 $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); say("Link copied. Paste it into your wallet's browser."); }
