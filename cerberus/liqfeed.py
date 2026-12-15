@@ -44,6 +44,7 @@ class Feed:
         self.recent_liq = collections.deque()  # (t, usd) for the storm trigger
         self.coins = []
         self.stats = self._load()
+        self.hours = self._load_hours()
 
     # ------------------------------------------------------------------ stats (kept on the disk)
     def _today(self):
@@ -60,6 +61,24 @@ class Feed:
             s = {"day": self._today(), "count": 0, "usd": 0.0, "long_usd": 0.0, "short_usd": 0.0, "biggest": None, "recent": []}
         return s
 
+    def _load_hours(self):
+        """Hourly buckets {hour: [count, usd]} for a rolling 24 hours, so the site's number never resets at midnight."""
+        try:
+            with self.store_lock:
+                raw = self.store.get("liqhours", "")
+            h = {int(k): v for k, v in json.loads(raw).items()} if raw else None
+        except Exception:
+            h = None
+        if h is None:   # first run: start from today's totals so far, filed under this hour
+            h = {int(time.time() // 3600): [self.stats.get("count", 0), self.stats.get("usd", 0.0)]}
+        return h
+
+    def _last24(self):
+        now = int(time.time() // 3600)
+        for k in [k for k in self.hours if k <= now - 24]:
+            del self.hours[k]
+        return sum(v[0] for v in self.hours.values()), sum(v[1] for v in self.hours.values())
+
     def _save(self):
         try:
             with self.store_lock:
@@ -72,6 +91,7 @@ class Feed:
             if self.stats.get("day") != self._today():
                 self.stats = self._load()
             s = dict(self.stats)
+            s["count_24h"], s["usd_24h"] = self._last24()
             s["storm"] = self.storm()
             s["storm_why"] = self.storm_why if s["storm"] else ""
             s["btc"] = self.mids.get("BTC")
@@ -249,7 +269,15 @@ class Feed:
             if not s["biggest"] or usd > s["biggest"]["usd"]:
                 s["biggest"] = ev
             s["recent"] = ([ev] + s["recent"])[:60]
+            b = self.hours.setdefault(int(time.time() // 3600), [0, 0.0])
+            b[0] += 1; b[1] += usd
+            self._last24()
             self._save()
+            try:
+                with self.store_lock:
+                    self.store.put("liqhours", json.dumps(self.hours))
+            except Exception:
+                pass
             self.recent_liq.append((time.time(), usd))
             self._check_storm()
         if self.on_liq:

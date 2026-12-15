@@ -54,9 +54,10 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
   box-shadow: 0 0 0 0 rgba(240,185,11,.5); transition: box-shadow .3s, transform .15s; }
 .cta:hover { box-shadow: 0 0 34px 2px rgba(240,185,11,.35); }
 .cta:active { transform: translateY(1px); }
-.today { margin-top: 38px; display: flex; gap: 40px; }
-.today b { display: block; font-size: 36px; font-weight: 400; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.today span { color: var(--faint); font-size: 14px; }
+.today { margin-top: 30px; }
+.today b { display: block; font-size: clamp(54px, 7.4vw, 96px); line-height: 1; font-weight: 500; letter-spacing: -.02em; color: var(--mint); font-variant-numeric: tabular-nums; text-shadow: 0 0 40px rgba(240,185,11,.28); }
+.today > span { display: block; margin-top: 8px; color: var(--muted); font-size: 16px; }
+.today #count::before { content: " · "; color: var(--faint); }
 
 .tape { border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(180deg, rgba(70,54,6,.35), rgba(28,22,4,.15));
   padding: 8px 0; min-height: 440px; overflow: hidden; position: relative; }
@@ -238,13 +239,13 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
   <section class="wrap hero">
     <div>
       <h1>Don't wake up liquidated.</h1>
+      <div class="today" id="today" aria-live="polite" hidden>
+        <b id="usd">$0</b>
+        <span>liquidated on Hyperliquid in the last 24 hours<span id="count"></span></span>
+      </div>
       <p class="lede">Cerberus watches your Hyperliquid and Binance Futures positions, warns you on Telegram before they're gone, and works out the cheapest way to save them. Alerts are free. Hold $CERBERUS and it saves you too.</p>
       <a class="cta bot-link" href="https://t.me/CerberusShieldBot">Guard my wallet</a>
       <p class="ctanote">Hyperliquid needs only your address. Binance takes a read-only key, so it can't trade or withdraw.</p>
-      <div class="today" id="today" aria-live="polite" hidden>
-        <div><b id="usd">$0</b><span>liquidated on Hyperliquid today, caught by Cerberus</span></div>
-        <div><b id="count">0</b><span>positions</span></div>
-      </div>
     </div>
     <div class="tape" aria-label="Live liquidations on Hyperliquid">
       <h2><i class="live" aria-hidden="true"></i>Live liquidations<a class="uw" href="https://t.me/CerberusUnderworld">The Underworld</a></h2>
@@ -349,9 +350,10 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     try {
       const s = await (await fetch("/api/stats", { cache: "no-store" })).json();
       if (s.bot) document.querySelectorAll(".bot-link").forEach(a => a.href = "https://t.me/" + s.bot + "?start=site");
-      $("today").hidden = !(s.count > 0);
-      countTo($("usd"), shownUsd, s.usd || 0); shownUsd = s.usd || 0;
-      $("count").textContent = (s.count || 0).toLocaleString("en-GB");
+      const u24 = s.usd_24h ?? s.usd ?? 0, n24 = s.count_24h ?? s.count ?? 0;
+      $("today").hidden = !(n24 > 0);
+      countTo($("usd"), shownUsd, u24); shownUsd = u24;
+      $("count").textContent = n24.toLocaleString("en-GB") + " big positions";
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Cerberus is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC");
