@@ -1,4 +1,4 @@
-"""Cerberus animated custom emoji: thin mint line icons on transparent, in the same style as GodLauncher's Halo set.
+"""Aegis animated custom emoji: thin platinum line icons with an electric-blue accent on transparent, in the same style as GodLauncher's Halo set.
 
 100x100 VP9 webm with alpha, 2 s loops, drawn at 4x and downscaled (Telegram's limits for custom emoji:
 100x100, at most 3 s, at most 64 KB). Writes cerberus/assets/emoji/<key>.webm.
@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 S, K, FPS, N = 100, 4, 30, 60
 C = S * K
-MINT = (151, 252, 228); WHITE = (234, 248, 246); GROWL = (245, 200, 75); BARK = (255, 138, 61); BITE = (255, 77, 94)
+MINT = (217, 222, 231); WHITE = (244, 246, 250); BLUE = (61, 139, 255); GROWL = BLUE; BARK = (255, 138, 61); BITE = (255, 77, 94)
 LW = 14
 OUT = os.path.join(os.path.dirname(__file__), "..", "cerberus", "assets", "emoji")
 
@@ -38,28 +38,24 @@ def wave(t, k=1): return 0.5 + 0.5 * math.sin(2 * math.pi * t * k)
 
 
 def shield(t):
-    """The Cerberus mark: a shield with three heads (dots) waking one after another."""
+    """The Aegis mark: a round shield face-on; the blue arc on the rim sweeps like a gauge."""
     im = canvas(); d = ImageDraw.Draw(im); p = wave(t)
-    pts = [(200, 40), (340, 95), (330, 220), (200, 360), (70, 220), (60, 95), (200, 40)]
-    d.line(pts, fill=MINT, width=LW, joint="curve")
-    for i, (x, col) in enumerate(((150, GROWL), (200, BARK), (250, BITE))):
-        on = ease(min(1, max(0, t * 3 - i * 0.6))) if t < 0.8 else ease((1 - t) / 0.2)
-        r = 15 + 7 * on
-        d.ellipse((x - r, 190 - r, x + r, 190 + r), fill=col + (int(110 + 145 * on),))
-    return glow(im, MINT, 14 + 8 * p)
+    d.ellipse((40, 40, 360, 360), outline=MINT, width=LW)
+    d.ellipse((110, 110, 290, 290), outline=MINT + (110,), width=LW - 6)
+    d.ellipse((178, 178, 222, 222), fill=WHITE)
+    end = -90 + 40 + 150 * ease(wave(t))
+    d.arc((40, 40, 360, 360), -90, end, fill=BLUE, width=LW + 4)
+    return glow(im, BLUE, 12 + 8 * p)
 
 
 def dog(t):
-    """A watchdog's head, ears pricking up."""
-    im = canvas(); d = ImageDraw.Draw(im); prick = ease(wave(t))
-    tilt = 40 * (1 - prick)
-    d.line([(110, 190), (95, 70 + tilt), (175, 140)], fill=MINT, width=LW, joint="curve")   # left ear
-    d.line([(290, 190), (305, 70 + tilt), (225, 140)], fill=MINT, width=LW, joint="curve")  # right ear
-    d.arc((95, 120, 305, 340), 200, 340, fill=MINT, width=LW)                              # crown
-    d.line([(110, 190), (130, 290), (200, 345), (270, 290), (290, 190)], fill=MINT, width=LW, joint="curve")
-    d.ellipse((150, 205, 176, 231), fill=WHITE); d.ellipse((224, 205, 250, 231), fill=WHITE)  # eyes
-    d.ellipse((180, 270, 220, 300), fill=WHITE)                                               # nose
-    return glow(im, MINT, 14 + 8 * prick)
+    """Kept under the old key so the pack layout doesn't change: the shield mark, with the arc pulsing."""
+    im = canvas(); d = ImageDraw.Draw(im); p = ease(wave(t))
+    d.ellipse((40, 40, 360, 360), outline=MINT, width=LW)
+    d.ellipse((110, 110, 290, 290), outline=MINT + (110,), width=LW - 6)
+    d.ellipse((178, 178, 222, 222), fill=WHITE)
+    d.arc((40, 40, 360, 360), -90, 10, fill=BLUE + (int(140 + 115 * p),), width=LW + 4)
+    return glow(im, BLUE, 12 + 10 * p)
 
 
 def status(t):

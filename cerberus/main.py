@@ -1,4 +1,4 @@
-"""$CERBERUS: liquidation guard for Hyperliquid and Binance Futures, in Telegram.
+"""$AEGIS: liquidation guard for Hyperliquid and Binance Futures, in Telegram.
 
   python -m cerberus.main status <address>   # print a position report, no Telegram needed
   python -m cerberus.main bot                # run the Telegram bot + monitor (needs TELEGRAM_BOT_TOKEN)
@@ -73,21 +73,21 @@ def fetch_state(address):
 _SPOT = {}
 
 
-HELP = """🛡  <b>C E R B E R U S</b>
-<i>Don't wake up liquidated.</i>
+HELP = """🛡  <b>A E G I S</b>
+<i>Hold the line.</i>
 Hyperliquid &amp; Binance Futures
 
-<blockquote>🟡  <b>GROWL</b>   ·  {0:g}% from liquidation
-🟠  <b>BARK</b>     ·  {1:g}%
-🔴  <b>BITE</b>      ·  {2:g}%  ·  ignores mute</blockquote>
+<blockquote>🔵  <b>WATCH</b>   ·  {0:g}% from liquidation
+🟠  <b>BRACE</b>     ·  {1:g}%
+🔴  <b>SHIELD</b>      ·  {2:g}%  ·  ignores mute</blockquote>
 
 <b>▸ Start</b>
 Hyperliquid  /watch <code>0xYourAddress name</code>
 Binance  /binance  <i>(read-only API key)</i>
 <i>Alerts are read-only and free.</i>
 
-<b>▸ Holders get saved</b>
-Hold {3:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough of your Hyperliquid position to pull you back. /autosave
+<b>▸ Holders are shielded</b>
+Hold {3:g}% of $AEGIS and at 🔴 Shield Aegis closes just enough of your Hyperliquid position to pull you back. /autosave
 <i>Reduce-only. It can never withdraw.</i>
 
 <b>▸ Commands</b>
@@ -100,17 +100,17 @@ Hold {3:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough of your Hy
 /binance forget  delete your Binance key</pre>
 
 <b>▸ Links</b>
-<a href="https://app-cerber.us">Website</a>  ·  <a href="https://x.com/cerberuShield">X</a>  ·  <a href="https://t.me/CerberusERC20">Chat</a>  ·  <a href="https://t.me/CerberusUnderworld">Live liqs</a>
+<a href="https://underaegis.xyz">Website</a>  ·  <a href="https://x.com/AegisLiq">X</a>  ·  <a href="https://t.me/AegisHQ">Chat</a>  ·  <a href="https://t.me/AegisLiqs">Live liqs</a>
 
 <code>checks every 20s · a warning, not insurance</code>"""
 
 
-DESCRIPTION = ("🐕 Don't wake up liquidated.\n\nCerberus guards your Hyperliquid and Binance Futures positions.\n\n"
+DESCRIPTION = ("🛡 Hold the line.\n\nAegis guards your Hyperliquid and Binance Futures positions.\n\n"
                "Hyperliquid: /watch your wallet address. No keys.\n"
                "Binance: /binance with a read-only API key.\n\n"
-               "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
-               "Alerts are free. Holders get saved: hold 0.1% of $CERBERUS and at Bite it closes just enough of your Hyperliquid position to pull you back.\n\n"
-               "🌐 app-cerber.us\n𝕏 x.com/cerberuShield\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
+               "🔵 Watch at 15% from liquidation\n🟠 Brace at 8%\n🔴 Shield at 4%\n\n"
+               "Alerts are free. Holders are shielded: hold 0.1% of $AEGIS and at Shield it closes just enough of your Hyperliquid position to pull you back.\n\n"
+               "🌐 underaegis.xyz\n𝕏 x.com/AegisLiq\n💬 @AegisHQ\n⚡️ @AegisLiqs")
 assert len(DESCRIPTION) <= 512, len(DESCRIPTION)  # Telegram refuses longer, silently keeping the old text
 
 def _b(text, data, style=None):
@@ -130,11 +130,11 @@ GUARD_KB = {"inline_keyboard": [[_b("🟨  Binance", "binance")], [_b("◂  Menu
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
-WELCOME = ("🛡  <b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
+WELCOME = ("🛡  <b>A E G I S</b>\n<i>Hold the line.</i>\n\n"
            "Liquidation alerts for Hyperliquid and Binance Futures, free for everyone.\n"
-           "🔴 <b>Hold $CERBERUS and it also saves you:</b> at Bite it closes just enough of your position to pull you back.\n\n"
+           "🔴 <b>Hold $AEGIS and it also saves you:</b> at Shield it closes just enough of your position to pull you back.\n\n"
            "Tap a button to start.")
-MENU = "🛡  <b>C E R B E R U S</b>  ·  <i>menu</i>"
+MENU = "🛡  <b>A E G I S</b>  ·  <i>menu</i>"
 
 
 def uk_time():
@@ -269,7 +269,7 @@ def _health_server(port, bot=None):
                             return
                         return self._send(200, data, ctype, "public, max-age=86400")
                 if path == "/health":
-                    return self._send(200, b"cerberus ok", "text/plain")
+                    return self._send(200, b"aegis ok", "text/plain")
                 return self._send(404, b"not found", "text/plain")
             except Exception:
                 traceback.print_exc()
@@ -285,7 +285,7 @@ def _health_server(port, bot=None):
                 with bot.lock:
                     code, body, chat = bot.saver.finish_link(str(d.get("t", "")), d.get("action"), d.get("signature") or {}, d.get("nonce"))
                 if chat:
-                    bot.send(chat, "🟢 <b>Auto-save is on.</b> If a position hits 🔴 Bite, Cerberus will close just enough "
+                    bot.send(chat, "🟢 <b>Auto-save is on.</b> If a position hits 🔴 Shield, Aegis will close just enough "
                                    "of it to pull you back. /autosave to change or stop.", html=True)
                 return self._send(code, json.dumps(body).encode(), _TYPES[".json"])
             except Exception:
@@ -536,7 +536,7 @@ class Bot:
             return self.send(chat, "Couldn't get enough price history just now. Try again in a minute.")
         r = edge.wick_test(cs, side, lev, MKT.mm(coin), 24, mx)
         verdict = ("🟢 Survived every 24h hold" if r["rate"] == 0 else
-                   f"{'🔴' if r['rate'] > 0.25 else '🟠' if r['rate'] > 0.05 else '🟡'} Liquidated in {r['rate'] * 100:.0f}% of 24h holds")
+                   f"{'🔴' if r['rate'] > 0.25 else '🟠' if r['rate'] > 0.05 else '🔵'} Liquidated in {r['rate'] * 100:.0f}% of 24h holds")
         safe = (f"Survives 95% of holds at <b>{r['safe_lev']}x</b> or less" if r["safe_lev"] >= 1
                 else "Even 1x got caught in 5%+ of holds")
         txt = (f"🛡  <b>Wick test · {coin} {side} {lev:g}x</b>\n"
@@ -638,7 +638,7 @@ class Bot:
         return (self.store.get("ca") or C.SITE_CA or "").strip()
 
     def holder_ok(self, addr):
-        """In holders mode, auto-save only acts for wallets holding enough $CERBERUS. Tells the owner of the wallet once a day
+        """In holders mode, auto-save only acts for wallets holding enough $AEGIS. Tells the owner of the wallet once a day
         when a save was skipped because they don't hold, so it never silently does nothing."""
         if AS.ENABLED != "holders":
             return True
@@ -654,8 +654,8 @@ class Bot:
         if time.time() - float(self.store.get(key) or 0) > 86400:
             with self.lock:
                 self.store.put(key, time.time())
-            self.send(rule["chat_id"], f"🔴 Bite hit and auto-save stayed off: <code>{_html.escape(short(addr))}</code> no longer holds "
-                                       f"{HOLD.HOLD_PCT:g}% of $CERBERUS. Your alerts keep coming.", html=True)
+            self.send(rule["chat_id"], f"🔴 Shield hit and auto-save stayed off: <code>{_html.escape(short(addr))}</code> no longer holds "
+                                       f"{HOLD.HOLD_PCT:g}% of $AEGIS. Your alerts keep coming.", html=True)
         return False
 
     @staticmethod
@@ -664,7 +664,7 @@ class Bot:
 
     def ca_row(self, ca):
         buy, chart = self.ca_links(ca)
-        return [{"text": "🟡  Buy $CERBERUS", "url": buy}, {"text": "📈  Chart", "url": chart}]
+        return [{"text": "🔵  Buy $AEGIS", "url": buy}, {"text": "📈  Chart", "url": chart}]
 
     def apply_ca_menu(self):
         """Adds the Buy and Chart row to the bot's main menu, once there's a contract address."""
@@ -677,12 +677,12 @@ class Bot:
     def ca_cmd(self, chat):
         ca = self.ca()
         if not ca:
-            return self.send(chat, "$CERBERUS isn't live yet. Follow @CerberusERC20 for the launch.", MAIN_KB)
-        return self.send(chat, f"🛡  <b>$CERBERUS</b> on BSC\n<code>{ca}</code>\n\nTap the address to copy it.",
+            return self.send(chat, "$AEGIS isn't live yet. Follow @AegisHQ for the launch.", MAIN_KB)
+        return self.send(chat, f"🛡  <b>$AEGIS</b> on BSC\n<code>{ca}</code>\n\nTap the address to copy it.",
                          {"inline_keyboard": [self.ca_row(ca)]}, html=True)
 
     def setca(self, chat, args):
-        """Owner only. One message on launch day: site, bot menu, HQ intro, HQ launch post (pinned) and the Underworld pin."""
+        """Owner only. One message on launch day: site, bot menu, HQ intro, HQ launch post (pinned) and the Breach pin."""
         ca = (args[0] if args else "").strip()
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", ca):
             return self.send(chat, "Send it like this:\n<code>/setca 0x…</code>\n(0x and 40 characters)", html=True)
@@ -699,27 +699,27 @@ class Bot:
             return r
 
         # HQ intro: "coming soon" becomes the address
-        intro = ("🛡 <b>Cerberus</b>\n<i>Don't wake up liquidated.</i>\n\n"
-                 "Cerberus watches your Hyperliquid and Binance Futures positions and warns you on Telegram before you're liquidated: "
-                 "🟡 Growl at 15%, 🟠 Bark at 8%, 🔴 Bite at 4%, with the cheapest fix every time.\n\n"
-                 f"<b>Alerts are free. Holders get saved:</b> hold {HOLD.HOLD_PCT:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough "
+        intro = ("🛡 <b>Aegis</b>\n<i>Hold the line.</i>\n\n"
+                 "Aegis watches your Hyperliquid and Binance Futures positions and warns you on Telegram before you're liquidated: "
+                 "🔵 Watch at 15%, 🟠 Brace at 8%, 🔴 Shield at 4%, with the cheapest fix every time.\n\n"
+                 f"<b>Alerts are free. Holders are shielded:</b> hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield Aegis closes just enough "
                  "of your Hyperliquid position to pull you back. Reduce-only, it can never withdraw.\n\n"
-                 f"<b>$CERBERUS</b> on BSC\n{code}\n\n"
-                 "🤖 @CerberusShieldBot\n⚡️ Live liquidations: @CerberusUnderworld\n𝕏 @cerberuShield\n🌐 app-cerber.us")
+                 f"<b>$AEGIS</b> on BSC\n{code}\n\n"
+                 "🤖 @AegisLiqBot\n⚡️ Live liquidations: @AegisLiqs\n𝕏 @AegisLiq\n🌐 underaegis.xyz")
         r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": C.HQ_INTRO_MSG, "caption": intro, "parse_mode": "HTML",
-                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=hq"}],
-                                     [{"text": "Website", "url": "https://app-cerber.us/"}, {"text": "X", "url": "https://x.com/cerberuShield"}]]}})
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/AegisLiqBot?start=hq"}],
+                                     [{"text": "Website", "url": "https://underaegis.xyz/"}, {"text": "X", "url": "https://x.com/AegisLiq"}]]}})
         if "not modified" in str(r.get("description", "")):
             r = {"ok": True}
         step("HQ intro updated", r)
 
         # HQ launch post, pinned with a notification. A second /setca (a typo fixed) edits it instead of posting again.
-        post = (f"🛡 <b>$CERBERUS is live on BSC</b>\n<i>Don't wake up liquidated.</i>\n\n{code}\n\n"
-                "<b>Alerts are free. Holders get saved.</b>\n"
-                "Cerberus warns anyone at 🟡 15%, 🟠 8% and 🔴 4% from liquidation on Hyperliquid and Binance Futures. "
-                f"Hold {HOLD.HOLD_PCT:g}% of $CERBERUS and at 🔴 Bite it also acts: it closes just enough of your Hyperliquid "
+        post = (f"🛡 <b>$AEGIS is live on BSC</b>\n<i>Hold the line.</i>\n\n{code}\n\n"
+                "<b>Alerts are free. Holders are shielded.</b>\n"
+                "Aegis warns anyone at 🔵 15%, 🟠 8% and 🔴 4% from liquidation on Hyperliquid and Binance Futures. "
+                f"Hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield it also acts: it closes just enough of your Hyperliquid "
                 "position to pull you back. Reduce-only, and it can never withdraw.")
-        kb = {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=hq"}]]}
+        kb = {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/AegisLiqBot?start=hq"}]]}
         old = self.store.get("hq_launch_msg")
         if old:
             r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": int(old), "caption": post, "parse_mode": "HTML", "reply_markup": kb})
@@ -739,20 +739,20 @@ class Bot:
             else:
                 step("HQ launch post", r)
 
-        # Underworld pinned welcome: add the address and a Buy row
-        uw = ("Welcome to The Underworld.\nEvery big liquidation on Hyperliquid lands here, live.\n"
-              "Cerberus guards the gate: guard your Hyperliquid wallet or Binance Futures account with @CerberusShieldBot "
+        # Breach pinned welcome: add the address and a Buy row
+        uw = ("Welcome to The Breach.\nEvery big liquidation on Hyperliquid lands here, live.\n"
+              "Aegis holds the line for you: guard your Hyperliquid wallet or Binance Futures account with @AegisLiqBot "
               "and get warned at 15%, 8% and 4% before you're next.\n\n"
-              f"<b>Alerts are free. Holders get saved:</b> hold {HOLD.HOLD_PCT:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough "
+              f"<b>Alerts are free. Holders are shielded:</b> hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield Aegis closes just enough "
               "of your Hyperliquid position to pull you back.\n\n"
-              f"<b>$CERBERUS</b> on BSC\n{code}")
+              f"<b>$AEGIS</b> on BSC\n{code}")
         r = self.tg("editMessageText", {"chat_id": C.FEED_CHAT, "message_id": C.UW_PIN_MSG, "text": uw, "parse_mode": "HTML",
                     "link_preview_options": {"is_disabled": True},
-                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/CerberusShieldBot?start=underworld"}],
-                                     [{"text": "Website", "url": "https://app-cerber.us/"}]]}})
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Guard your wallet", "url": "https://t.me/AegisLiqBot?start=underworld"}],
+                                     [{"text": "Website", "url": "https://underaegis.xyz/"}]]}})
         if "not modified" in str(r.get("description", "")):
             r = {"ok": True}
-        step("Underworld pin updated", r)
+        step("Breach pin updated", r)
         self.setup_profile()
         done.append("✅ /ca added to the command menu")
         head = "🛡  <b>Launch posted</b>" if first else "🛡  <b>Address updated everywhere</b>"
@@ -764,7 +764,7 @@ class Bot:
             self.saver.killed = sub == "kill"
             return self.send(chat, "🛑 Auto-save stopped for everyone." if self.saver.killed else "Auto-save running again.")
         if not AS.available(chat):
-            return self.send(chat, "🛡 <b>Auto-save is coming soon.</b>\nWhen your position hits 🔴 Bite, Cerberus will close "
+            return self.send(chat, "🛡 <b>Auto-save is coming soon.</b>\nWhen your position hits 🔴 Shield, Aegis will close "
                                    "just enough of it to pull you back from liquidation. You approve it once from your own "
                                    "wallet, it can only ever reduce, and it can't withdraw a cent.", BACK_KB, html=True)
         ws = self.store.watches(chat)
@@ -786,12 +786,12 @@ class Bot:
         if AS.ENABLED == "holders" and not owner and sub not in ("off", "forget"):
             ca = self.ca()
             if not ca:
-                return self.send(chat, "🛡 <b>Auto-save opens to $CERBERUS holders at launch.</b>\nAlerts stay free for everyone. "
-                                       "Follow @CerberusERC20 for the launch.", BACK_KB, html=True)
+                return self.send(chat, "🛡 <b>Auto-save opens to $AEGIS holders at launch.</b>\nAlerts stay free for everyone. "
+                                       "Follow @AegisHQ for the launch.", BACK_KB, html=True)
             held = HOLD.held_pct(addr, ca)
             if not HOLD.is_holder(addr, ca):
                 have = "" if held is None else f"\nThis wallet holds {held:.3f}% right now."
-                return self.send(chat, f"🛡 <b>Auto-save is for $CERBERUS holders.</b>\n"
+                return self.send(chat, f"🛡 <b>Auto-save is for $AEGIS holders.</b>\n"
                                        f"Hold at least {HOLD.HOLD_PCT:g}% of the supply in <code>{_html.escape(short(addr))}</code> on BSC "
                                        f"(the same address as your Hyperliquid wallet), then send /autosave again.{have}\n\n"
                                        f"Alerts stay free either way.", {"inline_keyboard": [self.ca_row(ca), [_b("◂  Menu", "menu")]]}, html=True)
@@ -810,21 +810,21 @@ class Bot:
             return self.send(chat, f"Auto-save {'on' if sub == 'on' else 'off'} for {name}.")
         if sub == "forget":
             self.saver.forget(addr)
-            return self.send(chat, f"Done. Cerberus deleted its key for {name}. To be thorough, remove the "
-                                   f"\"cerberus\" API wallet in Hyperliquid too (More › API).")
+            return self.send(chat, f"Done. Aegis deleted its key for {name}. To be thorough, remove the "
+                                   f"\"aegis\" API wallet in Hyperliquid too (More › API).")
         if linked and sub != "link":
             on = rule and rule["on_"]
             return self.send(chat, f"🛡 <b>Auto-save · {_html.escape(name)}</b>\n"
-                                   f"{'🟢 On' if on else '⚪ Off'} · closes up to {rule['max_pct']:g}% at 🔴 Bite · "
+                                   f"{'🟢 On' if on else '⚪ Off'} · closes up to {rule['max_pct']:g}% at 🔴 Shield · "
                                    f"max {rule['per_day']} a day\n\n"
                                    f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave forget",
                              BACK_KB, html=True)
         link = self.saver.start_link(chat, addr)
         kb = {"inline_keyboard": [[{"text": "🔑  Approve in your wallet", "url": link}], [_b("◂  Menu", "menu")]]}
         return self.send(chat, f"🛡 <b>Auto-save for {_html.escape(name)}</b>\n\n"
-                               "When a position hits 🔴 Bite, Cerberus closes just enough of it to pull you back.\n\n"
-                               "<blockquote>You approve a Cerberus API wallet from your own wallet. API wallets can only "
-                               "trade, never withdraw, and Cerberus only ever sends reduce-only orders.</blockquote>\n"
+                               "When a position hits 🔴 Shield, Aegis closes just enough of it to pull you back.\n\n"
+                               "<blockquote>You approve a Aegis API wallet from your own wallet. API wallets can only "
+                               "trade, never withdraw, and Aegis only ever sends reduce-only orders.</blockquote>\n"
                                "The link works for 30 minutes.", kb, html=True)
 
     # ---------------------------------------------------------------- Binance futures (read-only keys)
@@ -837,7 +837,7 @@ class Bot:
             for i in mine:
                 _BNK.forget(i)
                 self.store.remove_watch(chat, i)
-            return self.send(chat, "Done. Cerberus deleted your Binance key" + ("s" if len(mine) > 1 else "") +
+            return self.send(chat, "Done. Aegis deleted your Binance key" + ("s" if len(mine) > 1 else "") +
                              ". Delete it in Binance too (Account › API Management).", BACK_KB)
         with self.lock:
             self.store.put(f"await:{chat}", "binance")
@@ -846,7 +846,7 @@ class Bot:
                                "1. Binance › Account › <b>API Management</b> › Create API › System generated\n"
                                "2. Tick <b>only</b> “Enable Reading”. Nothing else.\n"
                                "3. Send me the <b>API key</b> and <b>secret</b> in one message, with a space between.\n\n"
-                               "<blockquote>Read-only keys can't trade, withdraw or move anything. Cerberus refuses any key "
+                               "<blockquote>Read-only keys can't trade, withdraw or move anything. Aegis refuses any key "
                                "that can. I delete your message the moment I've read it and store the key encrypted.</blockquote>\n"
                                "USDⓈ-M futures only for now. /binance forget removes it.", BACK_KB, html=True)
 
@@ -925,7 +925,7 @@ class Bot:
             elif data == "mute":
                 with self.lock:
                     self.store.put(f"mute:{chat}", time.time() + 3600)
-                note = "Muted for 1 hour. Bites still come through."
+                note = "Muted for 1 hour. Shield alerts still come through."
         try:
             _S.post(self.api + "/answerCallbackQuery", json={"callback_query_id": cq["id"], "text": note}, timeout=10)
         except Exception:
@@ -935,17 +935,17 @@ class Bot:
         """Commands menu and the text people see before they press Start."""
         try:
             _S.post(self.api + "/setMyCommands", json={"commands": [
-                {"command": "menu", "description": "Open the Cerberus menu"},
+                {"command": "menu", "description": "Open the Aegis menu"},
                 {"command": "watch", "description": "Guard a wallet: /watch 0x… name"},
                 {"command": "status", "description": "Your positions and distance to liquidation"},
                 {"command": "list", "description": "Wallets I'm guarding"},
                 {"command": "levels", "description": "Alert levels: presets, or /levels 15 8 4"},
                 {"command": "test", "description": "Wick test a trade: /test ETH long 20x"},
                 {"command": "binance", "description": "Guard Binance Futures with a read-only key"},
-                {"command": "ca", "description": "$CERBERUS contract address"},
+                {"command": "ca", "description": "$AEGIS contract address"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
-                {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Don't wake up liquidated. Free liquidation alerts. Hold $CERBERUS and it saves you at Bite. app-cerber.us"}, timeout=15)
+                {"command": "help", "description": "How Aegis works"}]}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Hold the line. Free liquidation alerts. Hold $AEGIS and it saves you at Shield. underaegis.xyz"}, timeout=15)
             r = _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
             if not r.json().get("ok"):
                 print("[bot] setMyDescription refused:", r.text[:200])
@@ -975,11 +975,11 @@ class Bot:
     def on_storm(self, why):
         print("storm mode on:", why, flush=True)
         if C.FEED_CHAT:
-            self.send(C.FEED_CHAT, f"⛈  <b>Storm mode on</b> · {html.escape(why)}\nCerberus is checking every {C.STORM_POLL_SEC:g}s "
+            self.send(C.FEED_CHAT, f"⛈  <b>Storm mode on</b> · {html.escape(why)}\nAegis is checking every {C.STORM_POLL_SEC:g}s "
                                    f"and warning earlier.", self.feed_kb(), html=True, fancy=False)
 
     def feed_kb(self):
-        u = self.username or "CerberusShieldBot"
+        u = self.username or "AegisLiqBot"
         return {"inline_keyboard": [[{"text": "🛡  Guard your wallet", "url": f"https://t.me/{u}?start=feed"}]]}
 
     def poster_loop(self):
@@ -1111,7 +1111,7 @@ class Bot:
         if os.environ.get("PORT"):  # hosted as a web service: answer health checks
             threading.Thread(target=_health_server, args=(int(os.environ["PORT"]), self), daemon=True).start()
         offset = int(self.store.get("tg_offset", 0) or 0)
-        print("Cerberus running on", C.NETWORK, flush=True)
+        print("Aegis running on", C.NETWORK, flush=True)
         if C.FEED_CHAT:
             try:
                 fc = _S.get(self.api + "/getChat", params={"chat_id": C.FEED_CHAT}, timeout=15).json()

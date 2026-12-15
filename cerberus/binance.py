@@ -1,7 +1,7 @@
 """Binance USDⓈ-M futures, read-only.
 
-Binance positions are private, so a user gives Cerberus a READ-ONLY API key. Keys that can trade, withdraw or move
-funds are refused, so Cerberus can never hold a key that touches money. Keys are stored encrypted with the same
+Binance positions are private, so a user gives Aegis a READ-ONLY API key. Keys that can trade, withdraw or move
+funds are refused, so Aegis can never hold a key that touches money. Keys are stored encrypted with the same
 vault key as auto-save (CERB_VAULT_KEY).
 
 Each linked account is watched like a wallet, under the address "bn:<id>". fetch_state() turns the Binance account
@@ -28,7 +28,7 @@ SCHEMA = """
 create table if not exists binance_keys (id text primary key, chat_id text, enc_key text, enc_secret text, created real);
 """
 
-# permissions a Cerberus key must NOT have
+# permissions a Aegis key must NOT have
 DANGEROUS = ["enableFutures", "enableWithdrawals", "enableSpotAndMarginTrading", "enableMargin",
              "enableInternalTransfer", "enableUniversalTransfer", "permitsUniversalTransfer",
              "enableVanillaOptions", "enablePortfolioMarginTrading", "enableFixApiTrade"]
@@ -107,7 +107,7 @@ def check_key(key, secret):
                  "permitsUniversalTransfer": "universal transfer", "enableVanillaOptions": "options trading",
                  "enablePortfolioMarginTrading": "portfolio margin trading", "enableFixApiTrade": "FIX trading"}
         what = ", ".join(sorted({names.get(b, b.replace("enable", "").replace("permits", "")) for b in bad}))
-        raise BinanceError(f"That key can do more than read ({what}). For your safety Cerberus only accepts "
+        raise BinanceError(f"That key can do more than read ({what}). For your safety Aegis only accepts "
                            f"read-only keys. Delete it in Binance and make one with only 'Enable Reading' ticked.")
     _get(FAPI, "/fapi/v2/account", key, secret)       # can it see futures at all?
     return r

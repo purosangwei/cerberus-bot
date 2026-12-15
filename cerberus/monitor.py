@@ -171,7 +171,7 @@ def check(store, fetch_state, now=None, factor=1.0, mkt=None, only=None):
                         msgs.append((chat, f"{ICON[cur]} {name}: account margin {it['ratio_pct']:.0f}% used "
                                            f"(liquidation at 100%). Account value ${it['value']:,.0f}.", None))
                     else:
-                        head = {"warn": "🐕 Growl", "danger": "🐕 Bark", "critical": "🐕 BITE: LIQUIDATION CLOSE"}[cur]
+                        head = {"warn": "🛡 Watch", "danger": "🛡 Brace", "critical": "🛡 SHIELD: LIQUIDATION CLOSE"}[cur]
                         if factor > 1:
                             head = "⛈ " + head
                         body = describe(it)

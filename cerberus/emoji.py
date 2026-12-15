@@ -1,4 +1,4 @@
-"""Cerberus's own animated custom emoji (assets/emoji/*.webm, made by tools/make_emoji.py).
+"""Aegis's own animated custom emoji (assets/emoji/*.webm, made by tools/make_emoji.py).
 
 The pack is created once under the owner's Telegram account (CERB_OWNER_CHAT_ID): by itself at start, or with
 /emojipack. Its ids are saved on the disk (DATA_DIR/emoji.json). After that, every HTML message the bot sends has
@@ -16,8 +16,8 @@ from . import config as C
 ASSETS = os.path.join(os.path.dirname(__file__), "assets", "emoji")
 IDS_PATH = os.path.join(C.DATA_DIR, "emoji.json")
 ORDER = ["shield", "dog", "status", "wallet", "levels", "help", "bell", "mute", "safe", "growl", "bark", "bite", "add", "clock"]
-PLAIN = {"shield": "🛡", "dog": "🐕", "status": "📊", "wallet": "👛", "levels": "🎚", "help": "❔", "bell": "🔔",
-         "mute": "🔕", "safe": "🟢", "growl": "🟡", "bark": "🟠", "bite": "🔴", "add": "➕", "clock": "⏱"}
+PLAIN = {"shield": "🛡", "dog": "🛡", "status": "📊", "wallet": "👛", "levels": "🎚", "help": "❔", "bell": "🔔",
+         "mute": "🔕", "safe": "🟢", "growl": "🔵", "bark": "🟠", "bite": "🔴", "add": "➕", "clock": "⏱"}
 _state = {"loaded": False, "ids": {}, "on": True, "kb": True}
 # button labels that start with one of these get that icon (⚙ shares the levels icon)
 BUTTON = dict({v: k for k, v in PLAIN.items()}, **{"⚙": "levels"})
@@ -126,7 +126,7 @@ def em(key):
 
 
 def pack_name(bot_username):
-    return f"cerberus_by_{bot_username}"
+    return f"aegis_by_{bot_username}"
 
 
 def ensure_pack(api, owner_id, force=False):
@@ -144,7 +144,7 @@ def ensure_pack(api, owner_id, force=False):
                 for n, key in enumerate(ORDER):
                     files[f"s{n}"] = open(os.path.join(ASSETS, f"{key}.webm"), "rb")
                     items.append({"sticker": f"attach://s{n}", "format": "video", "emoji_list": [PLAIN[key]]})
-                r = api("createNewStickerSet", {"user_id": int(owner_id), "name": name, "title": "Cerberus",
+                r = api("createNewStickerSet", {"user_id": int(owner_id), "name": name, "title": "Aegis",
                                                 "sticker_type": "custom_emoji", "stickers": json.dumps(items)}, files=files)
             finally:
                 for f in files.values():

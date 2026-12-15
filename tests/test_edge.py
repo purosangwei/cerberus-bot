@@ -22,8 +22,8 @@ def candles(n, swing_pct, drift=0.0, t0=0):
 calm, wild = candles(168, 1.0), candles(168, 8.0)
 s1, s2 = edge.swing_of(calm), edge.swing_of(wild)
 ok("wild coin has a bigger normal swing", s2 > 4 * s1, (s1, s2))
-ok("vol level: inside one swing is a Bark", edge.vol_level(3, 4) == "danger")
-ok("vol level: inside two swings is a Growl", edge.vol_level(7, 4) == "warn")
+ok("vol level: inside one swing is a Brace", edge.vol_level(3, 4) == "danger")
+ok("vol level: inside two swings is a Watch", edge.vol_level(7, 4) == "warn")
 ok("vol level: far away is safe", edge.vol_level(20, 4) == "safe")
 ok("beta of a coin against itself is 1", abs(edge.beta_of(wild, wild) - 1) < 1e-9)
 

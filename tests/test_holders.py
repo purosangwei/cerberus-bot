@@ -1,4 +1,4 @@
-"""Auto-save for holders: the guarded address must hold CERB_HOLD_PCT of $CERBERUS; owner exempt; free alerts unaffected."""
+"""Auto-save for holders: the guarded address must hold CERB_HOLD_PCT of $AEGIS; owner exempt; free alerts unaffected."""
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ["DATA_DIR"] = tempfile.mkdtemp(); os.environ.setdefault("TELEGRAM_BOT_TOKEN", "TEST")

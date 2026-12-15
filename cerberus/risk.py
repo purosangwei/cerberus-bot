@@ -1,7 +1,7 @@
 """Pure risk maths on a Hyperliquid clearinghouseState. No network calls here."""
 
 LEVELS = ["safe", "warn", "danger", "critical"]
-ICON = {"safe": "🟢", "warn": "🟡", "danger": "🟠", "critical": "🔴"}
+ICON = {"safe": "🟢", "warn": "🔵", "danger": "🟠", "critical": "🔴"}
 
 
 def _num(x, default=None):

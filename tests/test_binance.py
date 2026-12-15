@@ -94,7 +94,7 @@ ok("two open positions, zero-size BTC skipped", set(ps) == {"ETH", "SOL"}, list(
 eth = ps.get("ETH", {})
 ok("ETH long, 20x cross", eth.get("side") == "long" and eth.get("lev") == 20 and eth.get("margin_type") == "cross", eth)
 ok("ETH distance to liq = (1812-1754)/1812", abs(eth.get("dist_pct", 0) - (1812 - 1754) / 1812 * 100) < 1e-6, eth.get("dist_pct"))
-ok("ETH at Bite level (3.2%)", eth.get("level") == "critical")
+ok("ETH at Shield level (3.2%)", eth.get("level") == "critical")
 sol = ps.get("SOL", {})
 ok("SOL short isolated, margin from isolatedWallet", sol.get("side") == "short" and sol.get("margin_type") == "isolated"
    and sol.get("margin_used") == 310, sol)

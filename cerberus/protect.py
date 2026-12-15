@@ -55,7 +55,7 @@ class Protector:
                   else f"cut {C.TRIM_PCT:.0f}% of {coin} {pos['side']} ({amt:.6g} {coin})")
         if not live:
             self.store.log_action(coin, kind, "DRY RUN " + detail, False)
-            return f"🐕 Dry run: would {detail}. Set CERB_LIVE=1 to let me act."
+            return f"🛡 Dry run: would {detail}. Set CERB_LIVE=1 to let me act."
         try:
             if kind == "add_margin":
                 res = self.ex.update_isolated_margin(amt, coin)
@@ -67,7 +67,7 @@ class Protector:
                 res = self.ex.market_close(coin, sz=amt, slippage=C.SLIPPAGE, builder=builder)
             ok = isinstance(res, dict) and res.get("status") == "ok" and "error" not in str(res.get("response", ""))
             self.store.log_action(coin, kind, f"{detail} -> {str(res)[:200]}", True)
-            return (f"🐕 Done: {detail}." if ok else f"⚠️ Tried to {detail} but Hyperliquid said: {str(res)[:200]}")
+            return (f"🛡 Done: {detail}." if ok else f"⚠️ Tried to {detail} but Hyperliquid said: {str(res)[:200]}")
         except Exception as e:
             self.store.log_action(coin, kind, f"{detail} -> error {e}", True)
             return f"⚠️ Tried to {detail} and it failed: {str(e)[:200]}"

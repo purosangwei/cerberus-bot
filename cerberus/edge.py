@@ -102,7 +102,7 @@ def beta_of(a, b):
 # ---------- volatility-aware levels ----------
 
 def vol_level(dist, swing):
-    """Danger by the coin's own swing: inside one normal 2h swing is a Bark, inside two is a Growl."""
+    """Danger by the coin's own swing: inside one normal 2h swing is a Brace, inside two is a Watch."""
     if dist is None or not swing:
         return "safe"
     if dist <= swing:

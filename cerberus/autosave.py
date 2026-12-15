@@ -1,12 +1,12 @@
-"""Auto-save: Cerberus trims a position for you when it hits Bite.
+"""Auto-save: Aegis trims a position for you when it hits Shield.
 
 How it stays safe:
-- It trades through a Hyperliquid API (agent) wallet that YOU approve from your own wallet on app-cerber.us/link.
+- It trades through a Hyperliquid API (agent) wallet that YOU approve from your own wallet on underaegis.xyz/link.
   Agent wallets can place and cancel orders. They cannot withdraw or transfer anything.
 - The only order this module ever sends is a reduce-only IOC close (`market_close`). There is no code path
   that opens or increases a position.
 - On an isolated position, closing part of it frees margin but leaves the liquidation price where it was. So after
-  the close Cerberus moves that freed margin (the user's own USDC) back into the same position, which is what actually
+  the close Aegis moves that freed margin (the user's own USDC) back into the same position, which is what actually
   pushes liquidation away. Same account, same coin, never more than was freed. AUTOSAVE_REFILL=0 turns this off.
 - Agent keys are generated here and stored encrypted (AES-GCM) with CERB_VAULT_KEY, which lives only in the
   server's environment. Without that key the feature is off.
@@ -28,7 +28,7 @@ import requests
 
 from . import config as C
 
-AGENT_NAME = "cerberus"
+AGENT_NAME = "aegis"
 LINK_TTL = 30 * 60
 AGENT_DAYS = 180
 
@@ -60,7 +60,7 @@ def available(chat=None):
         return False
     if ENABLED == "owner":
         return bool(C.OWNER_CHAT_ID) and str(chat) == str(C.OWNER_CHAT_ID)
-    return ENABLED in ("on", "holders")      # "holders": anyone can set it up; it only acts for $CERBERUS holders
+    return ENABLED in ("on", "holders")      # "holders": anyone can set it up; it only acts for $AEGIS holders
 
 
 def seal(plain: str) -> str:
@@ -114,7 +114,7 @@ class AutoSave:
         exp = int(time.time()) + LINK_TTL
         body = f"{chat}|{address}|{agent}|{exp}"
         sig = hmac.new(_vault(), body.encode(), hashlib.sha256).digest()[:16]
-        return f"https://app-cerber.us/link#t={_b64(body.encode())}.{_b64(sig)}"
+        return f"https://underaegis.xyz/link#t={_b64(body.encode())}.{_b64(sig)}"
 
     def read_token(self, t):
         try:
@@ -189,7 +189,7 @@ class AutoSave:
         return self.db.execute(q, a).fetchone()["n"]
 
     def pct_for(self, pos, rule):
-        """How much of the position to close: Cerberus's own cheapest fix for this coin, capped by the user's max."""
+        """How much of the position to close: Aegis's own cheapest fix for this coin, capped by the user's max."""
         fix = pos.get("fix") or {}
         cut = fix.get("cut")
         if cut and cut.get("coin") == pos["coin"]:
@@ -200,7 +200,7 @@ class AutoSave:
         return pct
 
     def maybe_save(self, address, pos, exchange_for=None):
-        """pos is a critical (Bite) position. Returns (chat_id, message) or None."""
+        """pos is a critical (Shield) position. Returns (chat_id, message) or None."""
         address = address.lower()
         rule, ag = self.rule(address), self.agent(address)
         if self.killed or not rule or not rule["on_"] or not ag or not ag["approved"] or not available(rule["chat_id"]):
@@ -230,7 +230,7 @@ class AutoSave:
             got = f" at ~{filled['px']}" if filled else ""
             extra = self._refill(ex, address, pos, filled, sz)
             return rule["chat_id"], (f"🛡 <b>Auto-save:</b> {detail}{got}.{extra}\n"
-                                     f"<i>Cerberus only ever reduces. /autosave to change or stop.</i>")
+                                     f"<i>Aegis only ever reduces. /autosave to change or stop.</i>")
         return rule["chat_id"], f"⚠️ Auto-save tried to close {pct}% of your {coin} {pos['side']} but Hyperliquid said: {str(res)[:160]}"
 
     def _refill(self, ex, address, pos, filled, sz):

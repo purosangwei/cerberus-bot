@@ -1,22 +1,22 @@
-"""Card images for the Cerberus Telegram bot (HTML rendered to PNG).
+"""Card images for the Aegis Telegram bot (HTML rendered to PNG).
 
-Look: clean, flat cards in BSC black and yellow, one accent per state.
-  growl = pale yellow, bark = orange, bite = red, safe = green.
+Look: obsidian and platinum with one electric-blue accent; one colour per state.
+  watch = blue, brace = orange, shield = red, safe = green.
 """
 import html
 
 W, H = 1280, 720
 
 COLORS = {
-    # BSC black with yellow as the accent ("mint" kept as the key name for the accent)
-    "bg": "#0a0905", "bg2": "#2a2106", "line": "rgba(240,185,11,0.12)",
-    "fg": "#f7f3e6", "muted": "#bdb397", "faint": "#857a5c",
-    "mint": "#f0b90b", "growl": "#ffe27a", "bark": "#ff8a3d", "bite": "#ff4d5e",
+    # obsidian and platinum, electric blue as the accent ("mint" kept as the key name for the accent)
+    "bg": "#07080b", "bg2": "#0f1a2e", "line": "rgba(170,179,194,0.10)",
+    "fg": "#eef1f6", "muted": "#aab3c2", "faint": "#6f7888",
+    "mint": "#3d8bff", "growl": "#3d8bff", "bark": "#ff8a3d", "bite": "#ff4d5e",
     "safe": "#0ecb81",
 }
 LEVEL = {
-    "safe": ("SAFE", COLORS["safe"]), "warn": ("GROWL", COLORS["growl"]),
-    "danger": ("BARK", COLORS["bark"]), "critical": ("BITE", COLORS["bite"]),
+    "safe": ("SAFE", COLORS["safe"]), "warn": ("WATCH", COLORS["growl"]),
+    "danger": ("BRACE", COLORS["bark"]), "critical": ("SHIELD", COLORS["bite"]),
 }
 
 BASE_CSS = f"""
@@ -37,30 +37,42 @@ body {{ font-family: "Inter", sans-serif; color: {COLORS['fg']}; -webkit-font-sm
 
 
 def _mark(color, size=38, anim=False):
-    # original mark: a shield with three dots, one per head (and alert level)
-    return f"""<svg width="{size}" height="{size}" viewBox="0 0 40 40" fill="none">
-      <path d="M20 3 L34 8.5 V19 C34 28 27.5 34 20 37 C12.5 34 6 28 6 19 V8.5 Z" stroke="{color}" stroke-width="2.6" fill="none"/>
-      <circle class="{'head' if anim else ''}" cx="13.5" cy="18" r="2.6" fill="{color}"/><circle class="{'head' if anim else ''}" cx="20" cy="15.5" r="2.6" fill="{color}"/><circle class="{'head' if anim else ''}" cx="26.5" cy="18" r="2.6" fill="{color}"/>
+    # the Aegis mark: a round shield seen face-on; the bright arc on the rim is the risk gauge
+    return f"""<svg width="{size}" height="{size}" viewBox="0 0 40 40" fill="none" style="overflow:visible">
+      <circle cx="20" cy="20" r="17" stroke="#d9dee7" stroke-width="2.4"/>
+      <circle cx="20" cy="20" r="11.5" stroke="#aab3c2" stroke-opacity=".45" stroke-width="1.2"/>
+      <circle cx="20" cy="20" r="2.6" fill="#d9dee7"/>
+      <path class="{'head' if anim else ''}" d="M20 3 A17 17 0 0 1 36.6 16.4" stroke="{color}" stroke-width="2.6" stroke-linecap="round"/>
     </svg>"""
 
 
 import os as _os
-# Oxanium (SIL Open Font License), bundled so cards render without network
-FONT = {"family": "Oxanium", "file": _os.path.join(_os.path.dirname(__file__), "assets", "Oxanium.woff2")}
+# Manrope for text and Michroma for the wordmark (both SIL Open Font License), bundled so cards render without network
+_FD = _os.path.join(_os.path.dirname(__file__), "assets", "fonts")
+FONT = {"family": "Manrope", "file": None,
+        "weights": {w: _os.path.join(_FD, f"manrope-{w}.woff2") for w in (400, 500, 600, 700, 800)},
+        "brand": _os.path.join(_FD, "michroma.woff2")}
 
 
 def use_font(family, woff2_path):
-    """Use a font file for every card (embedded, so rendering needs no network)."""
-    FONT["family"], FONT["file"] = family, woff2_path
+    """Use one font file for every card (embedded, so rendering needs no network)."""
+    FONT["family"], FONT["file"], FONT["weights"] = family, woff2_path, None
 
 
 def _doc(body):
     css = BASE_CSS
     if FONT["family"]:
         import base64
-        data = base64.b64encode(open(FONT["file"], "rb").read()).decode()
-        face = (f"@font-face {{ font-family: 'CardFont'; src: url(data:font/woff2;base64,{data}) format('woff2'); "
-                f"font-weight: 100 900; }}")
+        b64 = lambda f: base64.b64encode(open(f, "rb").read()).decode()
+        if FONT.get("weights"):
+            face = "".join(f"@font-face {{ font-family: 'CardFont'; src: url(data:font/woff2;base64,{b64(f)}) format('woff2'); font-weight: {w}; }}"
+                           for w, f in FONT["weights"].items())
+            if FONT.get("brand"):
+                face += (f"@font-face {{ font-family: 'BrandFont'; src: url(data:font/woff2;base64,{b64(FONT['brand'])}) format('woff2'); }}"
+                         ".brand { font-family: 'BrandFont' !important; font-weight: 400 !important; letter-spacing: 0.3em !important; }")
+        else:
+            face = (f"@font-face {{ font-family: 'CardFont'; src: url(data:font/woff2;base64,{b64(FONT['file'])}) format('woff2'); "
+                    f"font-weight: 100 900; }}")
         css = face + css.replace('"Inter Display", "Inter"', "'CardFont'").replace('"Inter", sans-serif', "'CardFont', sans-serif").replace('"Inter"', "'CardFont'")
         body = body.replace("'Inter Display','Inter'", "'CardFont'").replace("'Inter'", "'CardFont'")
     return f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head><body>{body}</body></html>"
@@ -84,39 +96,43 @@ def alert_card(p, wallet, when):
     fill = max(2.0, min(100.0, dist / 20 * 100))
     pnl = p.get("pnl") or 0
     pnl_s = f"{'+' if pnl >= 0 else '−'}${abs(pnl):,.0f}"
-    line = {"warn": "Growl. Price is getting close to your liquidation.",
-            "danger": "Bark. Act now or add margin.",
-            "critical": "Bite. You are one move from liquidation.",
+    line = {"warn": "Watch. Price is getting close to your liquidation.",
+            "danger": "Brace. Act now or add margin.",
+            "critical": "Shield. You are one move from liquidation.",
             "safe": "All clear."}[p["level"]]
+    circ = 2 * 3.14159 * 150
+    arc = circ * max(0.03, min(1.0, 1 - dist / 20))      # the ring fills as liquidation gets closer
     body = f"""
-<div class="card">
+<div class="card" style="background:radial-gradient(70% 90% at 80% 40%, color-mix(in srgb,{color} 16%,transparent) 0%, {COLORS['bg']} 70%)">
   <div class="top">
-    <div class="brand">{_mark(COLORS['mint'])}CERBERUS</div>
-    <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {'STORM · ' if p.get('storm') else ''}{word}</div>
+    <div class="brand">{_mark(COLORS['mint'])}AEGIS</div>
+    {"<div class='pill live' style='color:#ffd36b;border:1px solid rgba(255,211,107,.4)'>● STORM</div>" if p.get('storm') else ""}
   </div>
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:58px">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex:1">
     <div>
-      <div style="font:800 84px/1 'Inter Display','Inter';letter-spacing:-0.02em">{_e(p['coin'])}</div>
-      <div style="font:600 24px 'Inter';color:{COLORS['muted']};margin-top:14px;letter-spacing:0.04em">{_e(p['side']).upper()} · {_e(p.get('lev') or '')}x · {_e(p.get('margin_type','cross')).upper()}</div>
+      <div class="brand" style="font-size:66px;color:{color};letter-spacing:0.14em">{word}</div>
+      <div style="font:800 58px/1 'Inter Display','Inter';margin-top:30px">{_e(p['coin'])}</div>
+      <div style="font:600 22px 'Inter';color:{COLORS['muted']};margin-top:12px;letter-spacing:0.04em">{_e(p['side']).upper()} · {_e(p.get('lev') or '')}x · {_e(p.get('margin_type','cross')).upper()}</div>
     </div>
-    <div style="text-align:right">
-      <div class="num count" data-v="{dist:.1f}" data-from="20" data-dec="1" data-suf="%" style="font:800 128px/0.9 'Inter Display','Inter';letter-spacing:-0.03em;color:{color}">{dist:.1f}%</div>
-      <div class="label" style="margin-top:12px">from liquidation</div>
+    <div style="position:relative;width:340px;height:340px;margin-right:10px">
+      <svg width="340" height="340" viewBox="0 0 340 340" style="position:absolute;inset:0;overflow:visible">
+        <circle cx="170" cy="170" r="150" fill="none" stroke="rgba(170,179,194,0.12)" stroke-width="16"/>
+        <circle cx="170" cy="170" r="150" fill="none" stroke="{color}" stroke-width="16" stroke-linecap="round"
+          stroke-dasharray="{arc:.0f} {circ:.0f}" transform="rotate(-90 170 170)" style="filter:drop-shadow(0 0 10px {color})"/>
+      </svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div class="num count" data-v="{dist:.1f}" data-from="20" data-dec="1" data-suf="%" style="font:800 88px/1 'Inter Display','Inter';letter-spacing:-0.03em">{dist:.1f}%</div>
+        <div class="label" style="margin-top:10px">from liquidation</div>
+      </div>
     </div>
   </div>
-  <div style="margin-top:40px">
-    <div style="position:relative;height:14px;border-radius:999px;background:rgba(255,240,200,0.08)">
-      <div class="mfill" data-w="{fill:.1f}" style="position:absolute;inset:0 auto 0 0;width:{fill:.1f}%;border-radius:999px;background:{color}"></div>
-    </div>
-    <div style="display:flex;justify-content:space-between;margin-top:10px" class="label"><span>Liquidation</span><span>Safe</span></div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:34px">
-    <div><div class="label">Mark</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px">${_px(p['mark'])}</div></div>
-    <div><div class="label">Liquidation</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{color}">${_px(p['liq'])}</div></div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px">
+    <div><div class="label">Mark</div><div class="num" style="font:700 32px 'Inter Display','Inter';margin-top:8px">${_px(p['mark'])}</div></div>
+    <div><div class="label">Liquidation</div><div class="num" style="font:700 32px 'Inter Display','Inter';margin-top:8px;color:{color}">${_px(p['liq'])}</div></div>
     {_eta_cell(p, color)}
-    <div><div class="label">PnL</div><div class="num" style="font:700 34px 'Inter Display','Inter';margin-top:8px;color:{COLORS['safe'] if pnl >= 0 else COLORS['bite']}">{pnl_s}</div></div>
+    <div><div class="label">PnL</div><div class="num" style="font:700 32px 'Inter Display','Inter';margin-top:8px;color:{COLORS['safe'] if pnl >= 0 else COLORS['bite']}">{pnl_s}</div></div>
   </div>
-  <div class="foot"><span>{_e(_fix_line(p) or line)}</span><span>{_e(wallet)} · {_e(when)}</span></div>
+  <div class="foot" style="margin-top:28px"><span>{_e(_fix_line(p) or line)}</span><span>{_e(wallet)} · {_e(when)}</span></div>
 </div>"""
     return _doc(body)
 
@@ -160,7 +176,7 @@ def status_card(account, positions, wallet, when):
     body = f"""
 <div class="card">
   <div class="top">
-    <div class="brand">{_mark(COLORS['mint'])}CERBERUS</div>
+    <div class="brand">{_mark(COLORS['mint'])}AEGIS</div>
     <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {word}</div>
   </div>
   <div style="display:flex;gap:72px;margin-top:30px">
@@ -179,13 +195,13 @@ def welcome_card():
 <div class="card">
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
   <div style="display:flex;align-items:center;gap:28px">{_mark(COLORS['mint'], 120, anim=True)}
-    <div><div style="font:800 96px/1 'Inter Display','Inter';letter-spacing:-0.02em">Cerberus</div>
-    <div style="font:600 30px 'Inter';color:{COLORS['muted']};margin-top:16px">Liquidation has to get past me first.</div></div>
+    <div><div class="brand" style="font-size:84px;color:{COLORS['fg']};gap:0">AEGIS</div>
+    <div style="font:600 30px 'Inter';color:{COLORS['muted']};margin-top:16px">Hold the line.</div></div>
   </div>
   <div style="display:flex;gap:18px;margin-top:64px">
-    <div class="pill" style="color:{COLORS['growl']};border:1px solid color-mix(in srgb,{COLORS['growl']} 40%,transparent)">● GROWL 15%</div>
-    <div class="pill" style="color:{COLORS['bark']};border:1px solid color-mix(in srgb,{COLORS['bark']} 40%,transparent)">● BARK 8%</div>
-    <div class="pill" style="color:{COLORS['bite']};border:1px solid color-mix(in srgb,{COLORS['bite']} 40%,transparent)">● BITE 4%</div>
+    <div class="pill" style="color:{COLORS['growl']};border:1px solid color-mix(in srgb,{COLORS['growl']} 40%,transparent)">● WATCH 15%</div>
+    <div class="pill" style="color:{COLORS['bark']};border:1px solid color-mix(in srgb,{COLORS['bark']} 40%,transparent)">● BRACE 8%</div>
+    <div class="pill" style="color:{COLORS['bite']};border:1px solid color-mix(in srgb,{COLORS['bite']} 40%,transparent)">● SHIELD 4%</div>
   </div>
   </div>
   <div class="foot" style="margin-top:0"><span>Hyperliquid &amp; Binance liquidation guard · read-only</span><span>/watch 0x…</span></div>
@@ -250,7 +266,7 @@ def banner(level, coin, dist_pct, side="", lev=""):
     body = f"""
 <div class="card" style="height:{BANNER_H}px;padding:44px 64px;justify-content:center">
   <div style="display:flex;justify-content:space-between;align-items:center">
-    <div class="brand">{_mark(COLORS['mint'], 44)}CERBERUS</div>
+    <div class="brand">{_mark(COLORS['mint'], 44)}AEGIS</div>
     <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {word}</div>
   </div>
   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:34px">
@@ -336,7 +352,7 @@ def render_video(html_doc, path, seconds=4.2, fps=30, scale=1.5, height=None):
 
 # ------------------------------------------------------------------ staged look (matches the launch film)
 # The card floats on a dark stage under one mint key light, turned slightly in 3D with a mint rim,
-# and a big tag on the left ("Bite" on a red bar, "4% from liquidation" under it), like shot 2 of the film.
+# and a big tag on the left ("Shield" on a red bar, "4% from liquidation" under it), like shot 2 of the film.
 
 def _usd(v):
     v = v or 0
@@ -350,7 +366,7 @@ def liq_card(ev, st, when):
     body = f"""
 <div class="card">
   <div class="top">
-    <div class="brand">{_mark(COLORS['mint'])}CERBERUS · LIVE</div>
+    <div class="brand">{_mark(COLORS['mint'])}AEGIS · LIVE</div>
     <div class="pill live" style="color:{color};background:color-mix(in srgb,{color} 14%,transparent);border:1px solid color-mix(in srgb,{color} 40%,transparent)">● {'STORM · ' if st.get('storm') else ''}LIQUIDATED</div>
   </div>
   <div style="margin-top:46px">
@@ -365,7 +381,7 @@ def liq_card(ev, st, when):
     <div><div class="label">Liquidations</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px">{st.get('count', 0)}</div></div>
     <div><div class="label">Longs / shorts</div><div class="num" style="font:800 40px 'Inter Display','Inter';margin-top:6px"><span style="color:{COLORS['bite']}">{_usd(st.get('long_usd'))}</span> <span style="color:{COLORS['faint']}">/</span> <span style="color:{COLORS['mint']}">{_usd(st.get('short_usd'))}</span></div></div>
   </div>
-  <div class="foot"><span>Don't wake up liquidated. Guard your wallet with Cerberus.</span><span>Hyperliquid · {_e(when)}</span></div>
+  <div class="foot"><span>Hold the line. Guard your wallet with Aegis.</span><span>Hyperliquid · {_e(when)}</span></div>
 </div>"""
     return _doc(body)
 
@@ -399,15 +415,15 @@ def _stage_doc(card_png_b64, word, color, sub):
     cx, cy = 820, 365
     body = f"""
 <div style="position:relative;width:{W}px;height:{H}px;overflow:hidden;
-  background:radial-gradient(110% 85% at 66% 18%, rgba(70,54,6,0.95) 0%, rgba(28,22,4,0.9) 45%, #050505 100%)">
+  background:radial-gradient(110% 85% at 66% 18%, rgba(15,26,46,0.95) 0%, rgba(9,13,22,0.92) 45%, #050608 100%)">
   <div style="position:absolute;left:{cx - cw * 0.75}px;top:{cy - ch * 0.8}px;width:{cw * 1.5}px;height:{ch * 1.6}px;
-    background:radial-gradient(closest-side, rgba(240,185,11,0.12), rgba(240,185,11,0));filter:blur(10px)"></div>
+    background:radial-gradient(closest-side, rgba(61,139,255,0.12), rgba(61,139,255,0));filter:blur(10px)"></div>
   <div style="position:absolute;inset:0;perspective:1400px;perspective-origin:{cx}px {cy}px">
     <div style="position:absolute;left:{cx - cw / 2}px;top:{cy - ch / 2}px;width:{cw}px;height:{ch}px;
       transform:rotateY(-7deg) rotateX(2deg) translateZ(30px)">
       <div style="position:absolute;inset:0;border-radius:22px;box-shadow:-8px 12px 26px rgba(0,0,0,0.35),-26px 38px 70px rgba(0,0,0,0.45)"></div>
       <img src="data:image/png;base64,{card_png_b64}" style="position:absolute;inset:0;width:100%;height:100%">
-      <div style="position:absolute;inset:0;border-radius:22px;box-shadow:inset 0 0 0 1.5px rgba(240,185,11,0.45),0 0 36px rgba(240,185,11,0.1)"></div>
+      <div style="position:absolute;inset:0;border-radius:22px;box-shadow:inset 0 0 0 1.5px rgba(61,139,255,0.45),0 0 36px rgba(61,139,255,0.1)"></div>
     </div>
   </div>
   <div style="position:absolute;left:80px;top:{cy - 70}px;font-family:'CardFont';font-weight:700;color:{COLORS['fg']}">
@@ -442,15 +458,15 @@ def render_staged(card_doc, path, word, color, sub, scale=2):
 # ------------------------------------------------------------------ menu panels (same stage, glass panel on the right)
 
 def _panel_doc(word, color, sub, inner):
-    glass = ("background:linear-gradient(160deg, rgba(70,54,6,0.75), rgba(28,22,4,0.85));"
-             "border:1.5px solid rgba(240,185,11,0.35);border-radius:26px;"
-             "box-shadow:0 0 40px rgba(240,185,11,0.08), -20px 30px 70px rgba(0,0,0,0.45)")
+    glass = ("background:linear-gradient(160deg, rgba(20,32,56,0.75), rgba(9,13,22,0.88));"
+             "border:1.5px solid rgba(61,139,255,0.35);border-radius:26px;"
+             "box-shadow:0 0 40px rgba(61,139,255,0.08), -20px 30px 70px rgba(0,0,0,0.45)")
     body = f"""
 <div style="position:relative;width:{W}px;height:{H}px;overflow:hidden;font-family:'CardFont';color:{COLORS['fg']};
-  background:radial-gradient(110% 85% at 66% 18%, rgba(70,54,6,0.95) 0%, rgba(28,22,4,0.9) 45%, #050505 100%)">
+  background:radial-gradient(110% 85% at 66% 18%, rgba(15,26,46,0.95) 0%, rgba(9,13,22,0.92) 45%, #050608 100%)">
   <div style="position:absolute;left:470px;top:60px;width:760px;height:600px;
-    background:radial-gradient(closest-side, rgba(240,185,11,0.10), rgba(240,185,11,0));filter:blur(10px)"></div>
-  <div style="position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:19px;letter-spacing:0.24em;color:{COLORS['muted']}">{_mark(COLORS['mint'], 30)} CERBERUS</div>
+    background:radial-gradient(closest-side, rgba(61,139,255,0.10), rgba(61,139,255,0));filter:blur(10px)"></div>
+  <div style="position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:19px;letter-spacing:0.24em;color:{COLORS['muted']}">{_mark(COLORS['mint'], 30)} AEGIS</div>
   <div style="position:absolute;left:80px;top:290px;font-weight:700">
     <div style="font-size:72px;line-height:1.05;position:relative;display:inline-block">
       <span style="position:absolute;left:-10px;right:-11px;top:1px;bottom:-3px;background:{color};border-radius:6px"></span>
@@ -473,8 +489,8 @@ def guard_panel():
     inner = (f"<div style='font-size:17px;letter-spacing:0.2em;color:{COLORS['faint']};font-weight:600;margin-bottom:14px'>THREE STEPS</div>"
              + step("01", "Paste your address", "Hyperliquid 0x…, or a Binance read-only key")
              + step("02", "Add a name", "Optional: main, degen, cold…")
-             + step("03", "Sleep", "Cerberus checks every 20 seconds"))
-    return _panel_doc("Guard", COLORS["mint"], "Read-only. Cerberus never asks for a key.", inner)
+             + step("03", "Sleep", "Aegis checks every 20 seconds"))
+    return _panel_doc("Guard", COLORS["mint"], "Read-only. Aegis never asks for a key.", inner)
 
 
 def levels_panel(warn, danger, critical):
@@ -485,9 +501,9 @@ def levels_panel(warn, danger, critical):
       <div style="font-size:19px;line-height:1.35;color:{COLORS['muted']};margin-top:10px">{what}</div>
     </div>"""
     inner = (f"<div style='font-size:17px;letter-spacing:0.2em;color:{COLORS['faint']};font-weight:600'>YOUR ALERTS</div>"
-             f"<div style='flex:1;display:flex;align-items:center'><div style='display:flex;align-items:flex-start;width:100%'>{col(warn, 'GROWL', COLORS['growl'], 'Getting close')}{col(danger, 'BARK', COLORS['bark'], 'Add margin<br>or cut size')}{col(critical, 'BITE', COLORS['bite'], 'Last warning<br>every 10m')}</div></div>"
+             f"<div style='flex:1;display:flex;align-items:center'><div style='display:flex;align-items:flex-start;width:100%'>{col(warn, 'WATCH', COLORS['growl'], 'Getting close')}{col(danger, 'BRACE', COLORS['bark'], 'Add margin<br>or cut size')}{col(critical, 'SHIELD', COLORS['bite'], 'Last warning<br>every 10m')}</div></div>"
              f"<div style='font-size:21px;color:{COLORS['muted']};text-align:center;border-top:1px solid {COLORS['line']};padding-top:22px'>distance from your liquidation price</div>")
-    return _panel_doc("Levels", COLORS["growl"], "Pick how early the heads wake up.", inner)
+    return _panel_doc("Levels", COLORS["growl"], "Pick how early Aegis warns you.", inner)
 
 
 def render_cached(name, html_doc, cache_dir):

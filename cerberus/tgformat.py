@@ -6,8 +6,8 @@ between fields, linked tickers, a short footer.
 """
 import html
 
-DOT = {"safe": "🟢", "warn": "🟡", "danger": "🟠", "critical": "🔴"}
-WORD = {"safe": "SAFE", "warn": "GROWL", "danger": "BARK", "critical": "BITE"}
+DOT = {"safe": "🟢", "warn": "🔵", "danger": "🟠", "critical": "🔴"}
+WORD = {"safe": "SAFE", "warn": "WATCH", "danger": "BRACE", "critical": "SHIELD"}
 RANK = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
 
 
@@ -34,12 +34,12 @@ def _dist(d):
 def alert(p, wallet):
     pnl = p.get("pnl") or 0
     pnl_s = f"{'+' if pnl >= 0 else '−'}${abs(pnl):,.0f}"
-    line = {"warn": "growl · getting close", "danger": "bark · act or add margin",
-            "critical": "bite · one move from liquidation", "safe": "all clear"}[p["level"]]
+    line = {"warn": "watch · getting close", "danger": "brace · act or add margin",
+            "critical": "shield · one move from liquidation", "safe": "all clear"}[p["level"]]
     return (f"{DOT[p['level']]} <b>{WORD[p['level']]}</b> · {_coin(p['coin'], p.get('venue'))} | {_e(p['side'])} {_e(p.get('lev') or '')}x | "
             f"<b>{_dist(p['dist_pct'])}</b> to liq\n"
             f"mark {_px(p['mark'])} | liq {_px(p['liq'])} | PnL {pnl_s}\n\n"
-            f"🐕 {line} · <i>{_e(wallet)}</i>")
+            f"🛡 {line} · <i>{_e(wallet)}</i>")
 
 
 def status(account, positions, wallet):
@@ -49,12 +49,12 @@ def status(account, positions, wallet):
         lines.append(f"{RANK[i]} {_coin(p['coin'], p.get('venue'))} | {_e(p['side'])} {_e(p.get('lev') or '')}x | {_dist(p['dist_pct'])} {DOT[p['level']]}")
     if len(positions) > 10:
         lines.append(f"…and {len(positions) - 10} more")
-    lines += ["", "🐕 closest to liquidation first · /status to refresh"]
+    lines += ["", "🛡 closest to liquidation first · /status to refresh"]
     return "\n".join(lines)
 
 
 def watching(account, positions, wallet):
-    return "🐕 <b>Guarding</b> " + _e(wallet) + "\n\n" + status(account, positions, wallet).split("\n", 1)[1]
+    return "🛡 <b>Guarding</b> " + _e(wallet) + "\n\n" + status(account, positions, wallet).split("\n", 1)[1]
 
 
 def _money(v):

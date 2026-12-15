@@ -1,7 +1,7 @@
-"""$CERBERUS holder check for auto-save.
+"""$AEGIS holder check for auto-save.
 
-Alerts are free for everyone. Auto-save (Cerberus closing part of a position at Bite) is for holders: the guarded
-Hyperliquid address must hold at least HOLD_PCT of the $CERBERUS supply on BSC. Hyperliquid addresses are ordinary
+Alerts are free for everyone. Auto-save (Aegis closing part of a position at Shield) is for holders: the guarded
+Hyperliquid address must hold at least HOLD_PCT of the $AEGIS supply on BSC. Hyperliquid addresses are ordinary
 EVM addresses, so the same wallet on BSC is the one that has to hold. Read straight from a public BSC node.
 """
 import os
@@ -29,7 +29,7 @@ def _call(to, data):
 
 
 def held_pct(address, ca):
-    """Share of the $CERBERUS supply this address holds on BSC, in %. None when the chain can't be read."""
+    """Share of the $AEGIS supply this address holds on BSC, in %. None when the chain can't be read."""
     if not ca:
         return None
     key = (address.lower(), ca.lower())

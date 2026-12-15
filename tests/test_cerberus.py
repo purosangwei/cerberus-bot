@@ -53,7 +53,7 @@ m, _ = check(s, fetch, now=1000)
 ok("safe position: no alert", m == [], m)
 feed["st"] = state(100, 90)             # 10%: warn
 m, _ = check(s, fetch, now=1010)
-ok("crossing into warn alerts once", len(m) == 1 and "Growl" in m[0][1], m)
+ok("crossing into warn alerts once", len(m) == 1 and "Watch" in m[0][1], m)
 m, _ = check(s, fetch, now=1020)
 ok("no repeat while still warn", m == [], m)
 feed["st"] = state(100, 97)             # 3%: critical

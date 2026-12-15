@@ -44,7 +44,7 @@ pos = {"coin": "BTC", "side": "LONG", "level": "warn", "dist_pct": 12.0, "liq_px
 from cerberus.risk import assess
 a = assess(STATE, 15, 8, 4, 50, 70, 85)
 p = a["positions"][0]
-bot.deliver([(1, "🐕 Growl · main\nBTC", {"kind": "alert", "pos": p, "wallet": "main"})])
+bot.deliver([(1, "🛡 Watch · main\nBTC", {"kind": "alert", "pos": p, "wallet": "main"})])
 ok("alert goes out as a photo with Status/Mute buttons", methods() == ["sendPhoto"] and "mute" in fake.calls[0][1]["reply_markup"])
 
 fake.calls.clear()
@@ -54,7 +54,7 @@ fake.calls.clear()
 warn = dict(p, level="warn"); bite = dict(p, level="critical")
 bot.deliver([(1, "growl", {"kind": "alert", "pos": warn, "wallet": "main"}), (1, "plain recovery", None)])
 ok("muted chat gets no growls or notes", methods() == [], methods())
-bot.deliver([(1, "BITE", {"kind": "alert", "pos": bite, "wallet": "main"})])
+bot.deliver([(1, "SHIELD", {"kind": "alert", "pos": bite, "wallet": "main"})])
 ok("a bite still comes through while muted", methods() == ["sendPhoto"], methods())
 bot.deliver([(2, "growl", {"kind": "alert", "pos": warn, "wallet": "x"})])
 ok("mute is per chat", methods() == ["sendPhoto", "sendPhoto"], methods())
@@ -66,8 +66,8 @@ ok("status button sends the status card", methods() == ["sendPhoto", "answerCall
 fake.calls.clear()
 orig = M.cards.render_staged
 M.cards.render_staged = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no chromium"))
-bot.deliver([(3, "🐕 Bark · main", {"kind": "alert", "pos": dict(p, level="danger"), "wallet": "main"})])
-ok("falls back to text if a card can't render", methods() == ["sendMessage"] and "Bark" in fake.calls[0][1]["text"], methods())
+bot.deliver([(3, "🛡 Brace · main", {"kind": "alert", "pos": dict(p, level="danger"), "wallet": "main"})])
+ok("falls back to text if a card can't render", methods() == ["sendMessage"] and "Brace" in fake.calls[0][1]["text"], methods())
 M.cards.render_staged = orig
 
 fake.calls.clear(); bot.setup_profile()
