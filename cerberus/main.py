@@ -51,7 +51,26 @@ def fetch_state(address):
         return _BNK.fetch_state(address)
     r = _S.post(C.API_URL + "/info", json={"type": "clearinghouseState", "user": address}, timeout=15)
     r.raise_for_status()
-    return r.json()
+    st = r.json()
+    # Unified / portfolio-margin accounts keep the money in the spot balance, so the perps summary reads $0.
+    # Then the account value is the spot USDC plus the positions' open profit (spot read at most once a minute).
+    try:
+        cross = float((st.get("crossMarginSummary") or {}).get("accountValue") or 0)
+        if cross <= 0 and st.get("assetPositions"):
+            hit = _SPOT.get(address)
+            if not hit or time.time() - hit[0] > 60:
+                sp = _S.post(C.API_URL + "/info", json={"type": "spotClearinghouseState", "user": address}, timeout=15).json()
+                usdc = sum(float(b.get("total") or 0) for b in sp.get("balances", []) if b.get("coin") == "USDC")
+                hit = _SPOT[address] = (time.time(), usdc)
+            if hit[1] > 0:
+                upnl = sum(float((a.get("position") or {}).get("unrealizedPnl") or 0) for a in st["assetPositions"])
+                st["accountValueTotal"] = hit[1] + upnl
+    except Exception:
+        pass
+    return st
+
+
+_SPOT = {}
 
 
 HELP = """🛡  <b>C E R B E R U S</b>
@@ -750,10 +769,13 @@ class Bot:
             return self.send(chat, "Guard a wallet first: /watch 0xYourAddress", BACK_KB)
         key = (args[1] if sub in ("on", "off", "max", "link", "forget") and len(args) > 1 else
                (args[0] if sub not in ("on", "off", "max", "link", "forget") and args else "")).lower()
-        pick = [w for w in ws if not key or w["address"] == key or w["label"].lower() == key]
+        hl = [w for w in ws if not BN.is_binance(w["address"])]          # auto-save acts on Hyperliquid only
+        pick = [w for w in ws if key and (w["address"] == key or w["label"].lower() == key)] or ([] if key else hl if len(hl) == 1 else [])
         if len(pick) != 1:
-            names = ", ".join(short(w["address"], w["label"]) for w in ws)
-            return self.send(chat, f"Which wallet? /autosave <name>\nYours: {names}", BACK_KB)
+            if not hl:
+                return self.send(chat, "Auto-save works on Hyperliquid wallets only. Guard one with /watch 0xYourAddress", BACK_KB)
+            kb = [[_b(f"🛡  {short(w['address'], w['label'])}", f"as:{w['label'] or w['address']}"[:64])] for w in hl[:8]]
+            return self.send(chat, "🛡 <b>Auto-save</b> · which wallet?", {"inline_keyboard": kb + [[_b("◂  Menu", "menu")]]}, html=True)
         w = pick[0]
         if BN.is_binance(w["address"]):
             return self.send(chat, "Auto-save works on Hyperliquid wallets only. Binance keys here are read-only, on purpose.", BACK_KB)
@@ -860,6 +882,8 @@ class Bot:
                 self.screen(chat, data)
             elif data == "binance":
                 self.binance_cmd(chat, [])
+            elif data.startswith("as:"):
+                self.autosave_cmd(chat, [data[3:]], bool(C.OWNER_CHAT_ID) and str(chat) == str(C.OWNER_CHAT_ID))
             elif data == "status":
                 with self.lock:
                     ws = self.store.watches(chat)

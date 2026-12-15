@@ -64,7 +64,9 @@ def assess(state, warn, danger, critical, acct_warn, acct_danger, acct_critical)
             "venue": state.get("venue", "hyperliquid"),
         })
     out.sort(key=lambda x: (x["dist_pct"] is None, x["dist_pct"] if x["dist_pct"] is not None else 0))
-    acct_value = _num((state.get("crossMarginSummary") or state.get("marginSummary") or {}).get("accountValue"), 0.0)
+    acct_value = _num(state.get("accountValueTotal"), 0.0) or max(
+        _num((state.get("crossMarginSummary") or {}).get("accountValue"), 0.0),
+        _num((state.get("marginSummary") or {}).get("accountValue"), 0.0))
     maint = _num(state.get("crossMaintenanceMarginUsed"), 0.0)
     ratio = (maint / acct_value * 100) if acct_value > 0 else (100.0 if maint > 0 else None)
     account = {
