@@ -100,7 +100,7 @@ Hold {3:g}% of $AEGIS for automated de-risking. At 🔴 Shield, Aegis places a r
 /binance forget  delete your Binance key</pre>
 
 <b>▸ Links</b>
-<a href="https://underaegis.xyz">Website</a>  ·  <a href="https://x.com/AegisLiq">X</a>  ·  <a href="https://t.me/AegisHQ">Chat</a>  ·  <a href="https://t.me/AegisLiquidations">Live liqs</a>
+<a href="https://t.me/AegisHQ">HQ</a>  ·  <a href="https://t.me/AegisLiquidations">Live liqs</a>
 
 <code>polls every 20s · risk tooling, not insurance</code>"""
 
@@ -110,7 +110,7 @@ DESCRIPTION = ("🛡 Aegis is a perps risk layer.\n\nLiquidation monitoring for 
                "Binance: /binance with a read-only API key.\n\n"
                "🔵 Watch at 15% from liquidation\n🟠 Brace at 8%\n🔴 Shield at 4%\n\n"
                "Alerts are free. Holders (0.1% of $AEGIS) are shielded: at Shield, Aegis places a reduce-only order sized to restore a safe margin buffer.\n\n"
-               "🌐 underaegis.xyz\n𝕏 x.com/AegisLiq\n💬 @AegisHQ\n⚡️ @AegisLiquidations")
+               "💬 @AegisHQ\n⚡️ @AegisLiquidations")
 assert len(DESCRIPTION) <= 512, len(DESCRIPTION)  # Telegram refuses longer, silently keeping the old text
 
 def _b(text, data, style=None):
@@ -705,10 +705,9 @@ class Bot:
                  f"<b>Alerts are free. Holders are shielded</b> through automated de-risking: hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield, Aegis "
                  "places a reduce-only order sized to restore a safe margin buffer. Reduce-only, no withdrawal permissions.\n\n"
                  f"<b>$AEGIS</b> on BSC\n{code}\n\n"
-                 "🤖 @AegisLiqBot\n⚡️ Live liquidations: @AegisLiquidations\n𝕏 @AegisLiq\n🌐 underaegis.xyz")
+                 "🤖 @AegisLiqBot\n⚡️ Live liquidations: @AegisLiquidations")
         r = self.tg("editMessageCaption", {"chat_id": C.HQ_CHAT, "message_id": C.HQ_INTRO_MSG, "caption": intro, "parse_mode": "HTML",
-                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=hq"}],
-                                     [{"text": "Website", "url": "https://underaegis.xyz/"}, {"text": "X", "url": "https://x.com/AegisLiq"}]]}})
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=hq"}]]}})
         if "not modified" in str(r.get("description", "")):
             r = {"ok": True}
         step("HQ intro updated", r)
@@ -747,8 +746,7 @@ class Bot:
               f"<b>$AEGIS</b> on BSC\n{code}")
         r = self.tg("editMessageText", {"chat_id": C.FEED_CHAT, "message_id": C.UW_PIN_MSG, "text": uw, "parse_mode": "HTML",
                     "link_preview_options": {"is_disabled": True},
-                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=underworld"}],
-                                     [{"text": "Website", "url": "https://underaegis.xyz/"}]]}})
+                    "reply_markup": {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=underworld"}]]}})
         if "not modified" in str(r.get("description", "")):
             r = {"ok": True}
         step("Breach pin updated", r)
@@ -944,7 +942,7 @@ class Bot:
                 {"command": "ca", "description": "$AEGIS contract address"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Aegis works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Perps risk layer. Free liquidation alerts. Holders get automated de-risking. underaegis.xyz"}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Perps risk layer. Free liquidation alerts. Holders get automated de-risking."}, timeout=15)
             r = _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
             if not r.json().get("ok"):
                 print("[bot] setMyDescription refused:", r.text[:200])
