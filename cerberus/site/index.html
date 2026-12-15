@@ -165,6 +165,21 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
 }
 @media (max-width: 520px) { .tiles { grid-template-columns: 1fr; } .nav { gap: 10px; } .nav .btn { display: none; } .mk span { font-size: 9px; letter-spacing: .14em; } }
 @media (prefers-reduced-motion: reduce) { .live, .tile.flash { animation: none; } .ring .fill, .tile .c { transition: none; } }
+
+/* typewriter: letters keep their space, so nothing jumps while typing */
+.tw-h { visibility: hidden; }
+.tw-on { position: relative; }
+.tw-cur::after { content: ""; position: absolute; width: .08em; min-width: 1px; height: 1em; margin: .1em 0 0 .06em; background: var(--blue); box-shadow: 0 0 8px var(--blue); animation: tw-blink .7s steps(1) infinite; }
+@keyframes tw-blink { 50% { opacity: 0; } }
+/* headings glow, then keep a slow pulse */
+h1.lit, h2.lit, h3.lit { animation: head-in 1.1s ease-out, head-pulse 4.2s ease-in-out 1.1s infinite; }
+h3.lit { --g: var(--c, var(--blue)); }
+@keyframes head-in { 0% { text-shadow: 0 0 22px var(--g, rgba(61,139,255,.95)), 0 0 2px var(--g, #3d8bff); } 100% { text-shadow: 0 0 10px rgba(61,139,255,.25); } }
+@keyframes head-pulse { 0%, 100% { text-shadow: 0 0 10px rgba(61,139,255,.22); } 50% { text-shadow: 0 0 18px rgba(61,139,255,.6), 0 0 1px rgba(61,139,255,.5); } }
+h3.lit { animation-name: head-in3, head-pulse3; }
+@keyframes head-in3 { 0% { text-shadow: 0 0 22px var(--g), 0 0 2px var(--g); } 100% { text-shadow: 0 0 8px transparent; } }
+@keyframes head-pulse3 { 0%, 100% { text-shadow: 0 0 8px transparent; } 50% { text-shadow: 0 0 16px var(--g); } }
+@media (prefers-reduced-motion: reduce) { .tw-h { visibility: visible; } .tw-cur::after { display: none; } h1.lit, h2.lit, h3.lit { animation: none; } }
 </style>
 </head>
 <body>
@@ -400,6 +415,48 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
   $("copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("ca").textContent); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1500); } catch (e) {}
   });
+})();
+</script>
+
+<script>
+// typewriter on every static line of text, typed as it scrolls into view
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+  const skip = "#count, #oMsg, #stormText, #ca, #chain, .gf-cell, .tiles, .ring, .token, header, .storm";
+  const els = [...document.querySelectorAll("main h1, main h2, main h3, main p, main .k, footer p")]
+    .filter(el => !el.closest(skip) && el.textContent.trim());
+  const prep = (el) => {
+    const chars = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const n of nodes) {
+      const f = document.createDocumentFragment();
+      for (const ch of n.textContent) { const sp = document.createElement("span"); sp.textContent = ch; sp.className = "tw-h"; f.appendChild(sp); chars.push(sp); }
+      n.replaceWith(f);
+    }
+    return chars;
+  };
+  const type = (el) => {
+    const chars = el._tw, head = /^H[1-3]$/.test(el.tagName);
+    const total = head ? 650 : Math.min(1600, chars.length * 14);   // headings in ~0.6s, paragraphs never over 1.6s
+    const step = total / chars.length, t0 = performance.now();
+    el.classList.add("tw-on");
+    let i = 0;
+    (function frame(now) {
+      const upto = Math.min(chars.length, Math.floor((now - t0) / step) + 1);
+      if (i) chars[i - 1].classList.remove("tw-cur");
+      for (; i < upto; i++) chars[i].classList.remove("tw-h");
+      if (i < chars.length) { chars[i - 1].classList.add("tw-cur"); requestAnimationFrame(frame); }
+      else { chars[i - 1].classList.add("tw-cur"); setTimeout(() => chars[i - 1].classList.remove("tw-cur"), head ? 900 : 300); if (head) el.classList.add("lit"); }
+    })(t0);
+  };
+  els.forEach(el => el._tw = prep(el));
+  const io = new IntersectionObserver((es) => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    const sib = [...e.target.parentElement.children].filter(c => c._tw).indexOf(e.target);
+    setTimeout(() => type(e.target), Math.max(0, sib) * 120);
+  }), { threshold: 0.2 });
+  els.forEach(el => io.observe(el));
 })();
 </script>
 </body>
