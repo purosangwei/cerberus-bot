@@ -65,7 +65,11 @@ Hyperliquid &amp; Binance Futures
 <b>▸ Start</b>
 Hyperliquid  /watch <code>0xYourAddress name</code>
 Binance  /binance  <i>(read-only API key)</i>
-<i>Read-only either way. Cerberus can't trade or withdraw.</i>
+<i>Alerts are read-only and free.</i>
+
+<b>▸ Holders get saved</b>
+Hold {3:g}% of $CERBERUS and at 🔴 Bite Cerberus closes just enough of your Hyperliquid position to pull you back. /autosave
+<i>Reduce-only. It can never withdraw.</i>
 
 <b>▸ Commands</b>
 <pre>/status          positions now
@@ -73,6 +77,7 @@ Binance  /binance  <i>(read-only API key)</i>
 /levels 15 8 4   set your alerts
 /test ETH long 20x  wick test
 /unwatch name    stop guarding
+/autosave        holders: auto-save
 /binance forget  delete your Binance key</pre>
 
 <b>▸ Links</b>
@@ -85,7 +90,8 @@ DESCRIPTION = ("🐕 Don't wake up liquidated.\n\nCerberus guards your Hyperliqu
                "Hyperliquid: send /watch with your wallet address. No keys.\n"
                "Binance: send /binance with a read-only API key.\n\n"
                "🟡 Growl at 15% from liquidation\n🟠 Bark at 8%\n🔴 Bite at 4%\n\n"
-               "Near liquidation it checks every 5 seconds. It's a warning, not insurance.\n\n"
+               "Alerts are free. Hold 0.1% of $CERBERUS and at Bite it also saves you: it closes just enough of your Hyperliquid position to pull you back. Reduce-only, never withdraws.\n\n"
+               "Near liquidation it checks every 5 seconds.\n\n"
                "🌐 app-cerber.us\n𝕏 x.com/cerberuShield\n💬 @CerberusERC20\n⚡️ @CerberusUnderworld")
 
 def _b(text, data, style=None):
@@ -106,7 +112,9 @@ ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("�
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
 WELCOME = ("🛡  <b>C E R B E R U S</b>\n<i>Don't wake up liquidated.</i>\n\n"
-           "Liquidation alerts for Hyperliquid and Binance Futures. Read-only, no sign-up.\nTap a button to start.")
+           "Liquidation alerts for Hyperliquid and Binance Futures, free for everyone.\n"
+           "🔴 <b>Hold $CERBERUS and it also saves you:</b> at Bite it closes just enough of your position to pull you back.\n\n"
+           "Tap a button to start.")
 MENU = "🛡  <b>C E R B E R U S</b>  ·  <i>menu</i>"
 
 
@@ -385,7 +393,7 @@ class Bot:
             return self.send_photo(chat, self.panel("guard", cards.guard_panel),
                                    "👛  Paste your Hyperliquid address below\n<code>0xYourAddress name</code>\n\nOn Binance Futures? Tap Binance.", GUARD_KB)
         if which == "help":
-            return self.send(chat, HELP.format(*self.levels_of(chat)), BACK_KB, html=True)
+            return self.send(chat, HELP.format(*self.levels_of(chat), HOLD.HOLD_PCT), BACK_KB, html=True)
         if which in ("levels", "how"):  # "how" = the old Heads button, still on older menus in chats
             lv = self.levels_of(chat)
             return self.send_photo(chat, self.levels_img(lv), self.levels_caption(lv), self.levels_kb(lv))
@@ -908,7 +916,7 @@ class Bot:
                 {"command": "ca", "description": "$CERBERUS contract address"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Cerberus works"}]}, timeout=15)
-            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Don't wake up liquidated. Hyperliquid & Binance Futures alerts at 15%, 8% and 4%. app-cerber.us"}, timeout=15)
+            _S.post(self.api + "/setMyShortDescription", json={"short_description": "Don't wake up liquidated. Free liquidation alerts. Hold $CERBERUS and it saves you at Bite. app-cerber.us"}, timeout=15)
             _S.post(self.api + "/setMyDescription", json={"description": DESCRIPTION}, timeout=15)
         except Exception:
             traceback.print_exc()
