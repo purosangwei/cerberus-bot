@@ -14,7 +14,7 @@ _LAST = {}        # address -> (time of last real check, [(coin, side, liq_px)],
 def interval_for(dist, warn, storm=False):
     """Seconds until a wallet's next real check. Between checks its distance is re-estimated from live prices."""
     if dist is None:
-        return 300                            # no positions
+        return 30                             # no positions: a fresh one should be picked up fast
     if dist <= warn / 2:
         return 5
     if dist <= warn:
