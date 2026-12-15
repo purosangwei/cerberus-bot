@@ -336,6 +336,8 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
 </div></footer>
 
 <script>
+const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" : "";   // preview site borrows live data
+
 (() => {
   const $ = (id) => document.getElementById(id);
   const usd = (v) => { v = v || 0; return v >= 1e9 ? "$" + (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + Math.round(v); };
@@ -356,7 +358,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
 
   async function tick() {
     try {
-      const s = await (await fetch("/api/stats", { cache: "no-store" })).json();
+      const s = await (await fetch(API + "/api/stats", { cache: "no-store" })).json();
       if (s.bot) document.querySelectorAll(".bot-link").forEach(a => a.href = "https://t.me/" + s.bot + "?start=site");
       const u24 = s.usd_24h ?? s.usd ?? 0, n24 = s.count_24h ?? s.count ?? 0;
       $("today").hidden = !(n24 > 0);
@@ -426,7 +428,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       const my = ++seq;
       $("oMsg").textContent = "Testing…";
       try {
-        const r = await fetch(`/api/test?coin=${encodeURIComponent(coin)}&side=${s}&lev=${L}`);
+        const r = await fetch(API + `/api/test?coin=${encodeURIComponent(coin)}&side=${s}&lev=${L}`);
         const d = await r.json();
         if (my !== seq) return;
         if (!r.ok) { $("oMsg").textContent = d.error || "Couldn't run that."; ["oRate", "oWorst", "oSafe"].forEach(id => setOut($(id), null)); return; }
@@ -442,7 +444,7 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
     wl.addEventListener("pointermove", e => { const r = wl.getBoundingClientRect(); wl.style.setProperty("--mx", (e.clientX - r.left) + "px"); wl.style.setProperty("--my", (e.clientY - r.top) + "px"); });
     lev.addEventListener("input", () => { hug(lev); later(); });
     sel.addEventListener("change", () => { hugSel(); run(); });
-    fetch("/api/coins").then(r => r.json()).then(list => {
+    fetch(API + "/api/coins").then(r => r.json()).then(list => {
       const top = ["BTC", "ETH", "SOL", "HYPE", "XRP", "DOGE"];
       list.forEach(c => max[c.coin] = c.max);
       const names = top.filter(c => max[c]).concat(list.map(c => c.coin).filter(c => !top.includes(c)));
