@@ -16,102 +16,79 @@
 <link rel="icon" href="/assets/profile.png">
 <meta name="theme-color" content="#000000">
 <style>
-@font-face { font-family: Manrope; src: url(/assets/fonts/manrope-400.woff2) format("woff2"); font-weight: 300 400; font-display: swap; }
-@font-face { font-family: Manrope; src: url(/assets/fonts/manrope-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
-@font-face { font-family: Manrope; src: url(/assets/fonts/manrope-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: Manrope; src: url(/assets/fonts/manrope-700.woff2) format("woff2"); font-weight: 700 800; font-display: swap; }
 @font-face { font-family: Michroma; src: url(/assets/fonts/michroma.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Pct; src: url(/assets/fonts/manrope-600.woff2) format("woff2"); unicode-range: U+0025; font-weight: 100 900; }
-:root {
-  --abyss: #050608; --deep: #0d1118; --tide: #0f1a2e; --line: rgba(170,179,194,.12);
-  --fg: #eef1f6; --muted: #aab3c2; --faint: #6f7888;
-  --mint: #3d8bff; --growl: #3d8bff; --bark: #ff8a3d; --bite: #ff4d5e; --safe: #0ecb81;
-}
+:root { --bg: #050608; --panel: #0b0e14; --line: rgba(170,179,194,.12); --fg: #eef1f6; --muted: #9aa3b2; --faint: #5f6878;
+  --blue: #3d8bff; --brace: #ff8a3d; --red: #ff4d5e; --safe: #2fd18b; --mint: var(--blue); --growl: var(--blue); --bite: var(--red); }
 * { box-sizing: border-box; margin: 0; padding: 0; font-synthesis: none; }
 [hidden] { display: none !important; }
-html { background: var(--abyss); }
-body {
-  font-family: Pct, Michroma, ui-sans-serif, system-ui, sans-serif; color: var(--fg); min-height: 100vh;
-  background: radial-gradient(90% 60% at 72% 0%, rgba(20,40,80,.85), rgba(10,16,30,.55) 45%, transparent 75%), var(--abyss);
-  -webkit-font-smoothing: antialiased; line-height: 1.5; font-weight: 300;
-}
+html { background: var(--bg); scroll-behavior: smooth; }
+body { font-family: Pct, Michroma, ui-sans-serif, system-ui, sans-serif; color: var(--fg); font-size: 13px; line-height: 1.75; letter-spacing: .01em; min-height: 100vh;
+  background: radial-gradient(90% 60% at 50% -10%, rgba(61,139,255,.16), transparent 60%), var(--bg); }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+.wrap { width: min(1180px, 100% - 48px); margin: 0 auto; }
+.k { font-size: 11px; letter-spacing: .32em; text-transform: uppercase; color: var(--faint); }
 
-/* storm banner */
-.storm { display: none; background: color-mix(in srgb, var(--bite) 16%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--bite) 40%, transparent); }
-.storm.on { display: block; }
-.storm p { padding: 10px 0; font-weight: 400; letter-spacing: .02em; color: #ffd6da; }
+.storm { display: none; background: rgba(255,77,94,.12); border-bottom: 1px solid rgba(255,77,94,.35); font-size: 12px; }
+.storm.on { display: block; } .storm p { padding: 10px 0; }
 
-header .wrap { display: flex; align-items: center; justify-content: space-between; padding-top: 26px; padding-bottom: 26px; }
-.brand { display: flex; align-items: center; gap: 12px; font-family: Michroma, sans-serif; font-weight: 400; letter-spacing: .32em; font-size: 15px; text-decoration: none; }
-.mark { width: 30px; height: 30px; }
-.mark .h { transition: opacity .4s; }
-.tg { font-weight: 400; font-size: 15px; text-decoration: none; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; }
-.tg:hover { border-color: var(--mint); }
+header { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(12px); background: rgba(5,6,8,.72); border-bottom: 1px solid var(--line); }
+header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-size: 13px; letter-spacing: .4em; }
+.brand svg { width: 26px; height: 26px; }
+.nav { display: flex; align-items: center; gap: 28px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
+.nav a { text-decoration: none; color: var(--muted); transition: color .2s; } .nav a:hover { color: var(--fg); }
+.nav .ico { display: grid; place-items: center; width: 30px; height: 30px; } .nav .ico svg { width: 16px; height: 16px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 11px; letter-spacing: .22em; text-transform: uppercase;
+  padding: 14px 24px; border-radius: 2px; border: 1px solid var(--blue); color: #fff; background: var(--blue); transition: box-shadow .2s, background .2s; }
+.btn:hover { box-shadow: 0 0 32px -6px rgba(61,139,255,.8); }
+.btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); } .btn.ghost:hover { border-color: rgba(61,139,255,.6); box-shadow: none; }
+.nav .btn { padding: 10px 16px; color: #fff; }
 
-/* hero: words left, live tape right */
-.hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: start; padding-top: 48px; padding-bottom: 72px; }
-h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; letter-spacing: -.02em; }
-.lede { font-size: 20px; color: var(--muted); max-width: 30ch; margin-top: 22px; }
-.cta { display: inline-flex; align-items: center; gap: 12px; margin-top: 34px; padding: 16px 26px; border-radius: 14px;
-  background: var(--mint); color: var(--abyss); font-weight: 500; font-size: 18px; text-decoration: none;
-  box-shadow: 0 0 0 0 rgba(61,139,255,.5); transition: box-shadow .3s, transform .15s; }
-.cta:hover { box-shadow: 0 0 34px 2px rgba(61,139,255,.35); }
-.cta:active { transform: translateY(1px); }
-.today { margin-top: 30px; }
-.today b { display: block; font-size: clamp(54px, 7.4vw, 96px); line-height: 1; font-weight: 500; letter-spacing: -.02em; color: var(--mint); font-variant-numeric: tabular-nums; text-shadow: 0 0 40px rgba(61,139,255,.28); }
-.today > span { display: block; margin-top: 8px; color: var(--muted); font-size: 16px; }
-.today #count:not(:empty)::before { content: " · "; color: var(--faint); }
-.today #count { color: var(--fg); }
-.today .lost { font-style: normal; font-weight: 500; color: var(--bite); }
+/* hero: the ring is the page */
+.hero { min-height: calc(100vh - 64px); display: grid; place-items: center; text-align: center; padding: 48px 0 64px; }
+.ring { position: relative; width: min(460px, 82vw); aspect-ratio: 1; margin: 28px auto 0; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ring .fill { transition: stroke-dasharray 1.4s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 14px rgba(61,139,255,.7)); }
+.ring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring b { font-weight: 400; font-size: clamp(34px, 6vw, 58px); line-height: 1; letter-spacing: -.01em; }
+.ring .sub { margin-top: 14px; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
+.big { margin-top: 26px; font-size: 12px; color: var(--muted); } .big .lost { font-style: normal; color: var(--red); }
+.hero h1 { font-weight: 400; font-size: 12px; letter-spacing: .5em; text-transform: uppercase; color: var(--blue); }
+.hero p.lede { max-width: 54ch; margin: 30px auto 0; color: var(--muted); font-size: 13px; }
+.hero .acts { display: flex; gap: 12px; justify-content: center; margin-top: 30px; flex-wrap: wrap; }
+.hero .note { margin-top: 18px; font-size: 10.5px; color: var(--faint); letter-spacing: .04em; }
 
-.tape { border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(180deg, rgba(70,54,6,.35), rgba(28,22,4,.15));
-  padding: 8px 0; min-height: 440px; overflow: hidden; position: relative; }
-.tape h2 { font-size: 14px; font-weight: 400; color: var(--muted); padding: 14px 22px 10px; display: flex; align-items: center; gap: 10px; }
-.tape h2 { white-space: nowrap; }
-.uw { margin-left: auto; color: var(--mint); text-decoration: none; font-weight: 400; }
-.uw:hover { text-decoration: underline; }
-.live { width: 8px; height: 8px; border-radius: 50%; background: var(--bite); box-shadow: 0 0 0 0 rgba(255,77,94,.6); animation: pulse 1.6s infinite; }
-@keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(255,77,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,94,0); } }
-.rows { list-style: none; }
-.rows li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 13px 22px; border-top: 1px solid var(--line); }
-.rows li.new { animation: drop .6s cubic-bezier(.2,.8,.2,1); }
-@keyframes drop { from { opacity: 0; transform: translateY(-14px); background: rgba(61,139,255,.08); } to { opacity: 1; transform: none; } }
-.amt { font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.long .amt { color: var(--bite); } .short .amt { color: var(--mint); }
-.coin { font-size: 15px; color: var(--fg); font-weight: 400; align-self: center; }
-.meta { grid-column: 1 / -1; font-size: 13px; color: var(--faint); }
-.empty { padding: 26px 22px 30px; color: var(--faint); max-width: 34ch; }
-.tape:has(.empty) { min-height: 0; }
+section.blk { padding: 110px 0 0; }
+.blk-h { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 28px; }
+.blk-h h2 { font-weight: 400; font-size: clamp(20px, 2.4vw, 28px); letter-spacing: .06em; }
+.blk-h a { font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); text-decoration: none; } .blk-h a:hover { color: var(--fg); }
+.live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 14px; vertical-align: middle; animation: pulse 1.6s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,77,94,.6); } 100% { box-shadow: 0 0 0 12px rgba(255,77,94,0); } }
 
-/* three heads */
-.heads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.head { padding: 34px 28px 34px 0; }
-.orb { position: relative; width: 56px; height: 56px; display: grid; place-items: center; --c: var(--growl); --beat: 2.4s; }
-.b .orb { --c: var(--bark); --beat: 1.6s; } .t .orb { --c: var(--bite); --beat: 1s; }
-.orb::before, .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--c); opacity: 0; animation: ring var(--beat) cubic-bezier(.2,.6,.3,1) infinite; }
-.orb::after { animation-delay: calc(var(--beat) / 2); }
-.orb span { position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%); animation: glow var(--beat) ease-in-out infinite; }
-.head video { width: 40px; height: 40px; display: block; position: relative; }
-@keyframes ring { 0% { transform: scale(.7); opacity: .7; } 100% { transform: scale(1.5); opacity: 0; } }
-@keyframes glow { 0%, 100% { transform: scale(.85); opacity: .5; } 50% { transform: scale(1.05); opacity: 1; } }
+/* the breach: a grid of tiles */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.tile { background: var(--bg); padding: 26px 24px; min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; transition: background .6s; }
+.tile.new { background: rgba(255,77,94,.08); }
+.tile .amt { font-size: 24px; line-height: 1; color: var(--red); } .tile.short .amt { color: var(--safe); }
+.tile .who { display: flex; justify-content: space-between; margin-top: 18px; font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+.tiles .empty { grid-column: 1 / -1; background: var(--bg); padding: 34px 24px; color: var(--faint); }
 
-/* film */
-.film { padding-top: 8px; padding-bottom: 64px; }
-.film figure { position: relative; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--deep); aspect-ratio: 16 / 9; }
-.film video { width: 100%; height: 100%; display: block; object-fit: cover; }
-.sound { position: absolute; right: 16px; bottom: 16px; font: inherit; font-size: 14px; font-weight: 400; color: var(--fg); background: rgba(0,0,0,.6);
-  border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.sound:hover { border-color: var(--mint); }
+/* the line: three thresholds on one scale */
+.scale { position: relative; height: 2px; margin: 90px 0 0; background: linear-gradient(90deg, var(--red), var(--brace) 30%, var(--blue) 75%, rgba(61,139,255,.15)); }
+.scale .ends { position: absolute; top: 18px; left: 0; right: 0; display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .2em; color: var(--faint); text-transform: uppercase; }
+.mk { position: absolute; top: -7px; transform: translateX(-50%); }
+.mk i { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 2px solid var(--c); box-shadow: 0 0 16px var(--c); margin: 0 auto; }
+.mk span { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; letter-spacing: .26em; color: var(--c); text-transform: uppercase; }
+.lv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 72px; }
+.lv b { font-weight: 400; font-size: 34px; line-height: 1; color: var(--c); display: block; }
+.lv h3 { font-weight: 400; font-size: 12px; letter-spacing: .26em; text-transform: uppercase; margin-top: 16px; }
+.lv p { color: var(--muted); margin-top: 10px; font-size: 12px; }
 
-/* wick test, glow fields in Aegis colours */
-.wick { --accent-rgb: 240,185,11; --ink-dim: var(--muted); --ink-faint: var(--faint); padding-top: 64px; }
-.wick-head h2 { font-size: 30px; font-weight: 400; }
-.wick-head p { color: var(--muted); margin-top: 6px; max-width: 52ch; }
-.wick-head { margin-bottom: 18px; }
-.wick-body { max-width: 860px; }
+/* stress test */
+.stress { display: grid; grid-template-columns: 300px 1fr; gap: 64px; }
+.stress .intro p { color: var(--muted); margin-top: 14px; font-size: 12px; }
+.wick { --accent-rgb: 61,139,255; --ink-dim: var(--muted); --ink-faint: var(--faint); }
 .gf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin: 0 -18px; }
 .gf-cell.c2 { grid-column: auto; }
 .gf-cell { --mx: 50%; --my: 50%; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0;
@@ -145,196 +122,144 @@ select.gf-val#wCoin { width: auto; min-width: 4ch; align-self: flex-start; }
 .wick-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 14px; color: var(--muted); font-size: 15px; font-weight: 300; min-height: 1.5em; }
 .gf-cell.pulse { animation: gf-pulse .9s ease-out; }
 @keyframes gf-pulse { 0% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .35), 0 0 36px -10px rgba(var(--accent-rgb), .55); } 100% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0), 0 0 36px -10px rgba(var(--accent-rgb), 0); } }
-.wick-link { --mx: 50%; --my: 50%; position: relative; color: var(--mint); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap;
-  padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(61,139,255,.28); background: rgba(61,139,255,.05);
-  animation: wl-breathe 3.2s ease-in-out infinite; transition: border-color .25s ease, color .2s ease; }
-.wick-link::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s ease;
-  background: radial-gradient(140px circle at var(--mx) var(--my), rgba(61,139,255,.22), rgba(61,139,255,0) 70%); }
-.wick-link:hover::before, .wick-link:focus-visible::before { opacity: 1; }
-.wick-link:hover, .wick-link:focus-visible { border-color: rgba(61,139,255,.6); color: #ffd84a; outline: none; }
-.wick-link.hot { animation-duration: 1.8s; border-color: rgba(61,139,255,.5); }
-@keyframes wl-breathe { 0%,100% { box-shadow: 0 0 0 0 rgba(61,139,255,0), 0 0 18px -8px rgba(61,139,255,.25); }
-  50% { box-shadow: 0 0 0 3px rgba(61,139,255,.08), 0 0 30px -6px rgba(61,139,255,.55); } }
-@media (prefers-reduced-motion: reduce) { .wick-link, .wick-link.hot { animation: none; box-shadow: 0 0 24px -8px rgba(61,139,255,.45); } }
-@media (max-width: 760px) { .gf-grid, .gf-outs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .gf-grid { grid-template-columns: 1fr 1fr; margin: 0 -14px; } .gf-grid > :first-child { grid-column: 1 / -1; } .gf-cell { padding: 14px; } .gf-outs { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px -14px 0; } .gf-out .v { font-size: 24px; } .wick-foot { flex-direction: column; gap: 6px; } }
 
-/* ticker */
-.ticker { border-bottom: 1px solid var(--line); overflow: hidden; background: rgba(0,0,0,.55); font-size: 14px; white-space: nowrap;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
-.ticker[hidden] { display: none; }
-.track { display: inline-flex; padding: 10px 0; animation: crawl var(--dur, 60s) linear infinite; }
-.ticker:hover .track { animation-play-state: paused; }
-.track span { padding: 0 26px; color: var(--muted); font-weight: 400; }
-.track b { font-weight: 500; margin-right: 6px; }
-.track .long b { color: var(--bite); } .track .short b { color: var(--safe); }
-.track i { font-style: normal; color: var(--fg); margin-right: 6px; }
-@keyframes crawl { to { transform: translateX(-50%); } }
-.head strong { display: block; font-size: 30px; font-weight: 500; margin-top: 14px; }
-.head p { color: var(--muted); margin-top: 4px; }
-.g strong { color: var(--growl); } .b strong { color: var(--bark); } .t strong { color: var(--bite); }
+.gf-lbl { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; }
+.gf-val { font-size: clamp(18px, 2vw, 22px) !important; } .gf-u { font-size: clamp(18px, 2vw, 22px); }
+.gf-out .v { font-size: clamp(20px, 2.2vw, 26px) !important; }
+.gf-hint { font-size: 10.5px; }
+.wick-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 18px; color: var(--muted); font-size: 12px; min-height: 1.5em; }
+.wick-link { font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--blue); text-decoration: none; border-bottom: 1px solid rgba(61,139,255,.4); padding-bottom: 3px; }
+.wick-link.hot { color: #fff; border-color: #fff; }
 
-.ctanote { color: var(--faint); font-size: 14px; margin-top: 14px; max-width: 46ch; }
-.next { display: flex; align-items: baseline; gap: 18px; padding-bottom: 56px; }
-.next .soon { flex: none; font-size: 13px; color: var(--bite); border: 1px solid color-mix(in srgb, var(--bite) 40%, transparent); border-radius: 999px; padding: 3px 11px; }
-.next p { color: var(--muted); max-width: 70ch; }
-.next b { color: var(--fg); font-weight: 500; }
-@media (max-width: 860px) { .next { flex-direction: column; gap: 10px; } }
-.more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; padding-top: 64px; padding-bottom: 64px; }
-.more h3 { font-size: 20px; font-weight: 500; }
-.more p { color: var(--muted); margin-top: 8px; max-width: 34ch; }
+/* what it does: rows */
+.rows2 > div { display: grid; grid-template-columns: 300px 1fr; gap: 64px; padding: 26px 0; border-top: 1px solid var(--line); }
+.rows2 > div:first-child { border-top: 0; padding-top: 0; }
+.rows2 h3 { font-weight: 400; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; }
+.rows2 p { color: var(--muted); font-size: 12.5px; max-width: 62ch; }
 
-.token { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; padding-top: 30px; padding-bottom: 64px; }
-.token[hidden], .today[hidden] { display: none; }
-.token h3 { font-size: 30px; font-weight: 400; }
-.ca { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 10px 16px; max-width: 100%; }
-.ca code { font-family: inherit; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
-.ca button { font: inherit; font-size: 14px; font-weight: 500; background: rgba(61,139,255,.1); color: var(--mint); border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-footer { border-top: 1px solid var(--line); }
-.soc { display: flex; align-items: center; gap: 6px; }
-.soc > a:not(.tg) { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; color: var(--muted); transition: color .2s, background .2s; }
-.soc > a:not(.tg):hover { color: var(--mint); background: rgba(61,139,255,.08); }
-.soc svg { width: 19px; height: 19px; }
-.soc .tg { margin-left: 8px; }
-.demo { display: grid; grid-template-columns: 1fr minmax(0, 380px); gap: 56px; align-items: center; padding-top: 24px; padding-bottom: 72px; }
-.demo h2 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 300; letter-spacing: -.01em; line-height: 1.1; }
-.demo p { color: var(--muted); font-size: 18px; max-width: 40ch; margin-top: 18px; }
-.demo figure { border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--deep); aspect-ratio: 9 / 16; }
-.demo video { width: 100%; height: 100%; display: block; object-fit: cover; }
-@media (max-width: 760px) { .demo { grid-template-columns: 1fr; gap: 28px; } .demo figure { max-width: 380px; } .soc .tg { display: none; } }
-footer .links { display: flex; gap: 22px; width: 100%; }
-footer .links a { color: var(--muted); text-decoration: none; }
-.token .links { display: flex; gap: 22px; }
-.token .links a { color: var(--mint); text-decoration: none; font-weight: 500; }
-.token .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
-footer .links a:hover { color: var(--mint); }
-footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); font-size: 14px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+/* holders */
+.hold { margin-top: 110px; border: 1px solid var(--line); background: radial-gradient(70% 120% at 85% 50%, rgba(61,139,255,.14), transparent 60%), var(--panel);
+  display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; padding: 56px; align-items: center; }
+.hold h2 { font-weight: 400; font-size: clamp(22px, 2.8vw, 34px); line-height: 1.3; }
+.hold h2 em { font-style: normal; color: var(--blue); }
+.hold p { color: var(--muted); font-size: 12.5px; }
+.token { margin-top: 22px; }
+.ca { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.ca code { font-family: inherit; font-size: 11px; color: var(--fg); overflow-wrap: anywhere; }
+.ca button { font: inherit; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--blue); background: none; border: 1px solid rgba(61,139,255,.4); padding: 6px 10px; cursor: pointer; }
+.token .links { display: flex; gap: 12px; margin-top: 16px; }
 
-@media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 24px; }
-  .tape { min-height: 0; }
-  .heads, .more { grid-template-columns: 1fr; }
-  .head { padding: 24px 0; border-top: 1px solid var(--line); }
-  .more { gap: 28px; padding-top: 44px; padding-bottom: 44px; }
+footer { margin-top: 120px; border-top: 1px solid var(--line); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; padding: 30px 0 40px; font-size: 10.5px; letter-spacing: .08em; color: var(--faint); }
+footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; color: var(--muted); } footer nav a:hover { color: var(--fg); }
+
+@media (max-width: 900px) {
+  .nav .txt { display: none; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .lv, .stress, .rows2 > div, .hold { grid-template-columns: 1fr; gap: 26px; }
+  .hold { padding: 32px 24px; }
+  section.blk { padding-top: 80px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  .ticker { overflow-x: auto; }
-}
+@media (max-width: 520px) { .tiles { grid-template-columns: 1fr; } .nav { gap: 10px; } .nav .btn { display: none; } .mk span { font-size: 9px; letter-spacing: .14em; } }
+@media (prefers-reduced-motion: reduce) { .live { animation: none; } .ring .fill { transition: none; } }
 </style>
 </head>
 <body>
-<div class="storm" id="storm" role="status"><div class="wrap"><p id="stormText">⛈ Storm mode</p></div></div>
-
+<div class="storm" id="storm" role="status"><div class="wrap"><p id="stormText">Storm mode</p></div></div>
 <header><div class="wrap">
-  <a class="brand" href="/" aria-label="Aegis home">
-    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" style="overflow:visible">
-      <circle cx="20" cy="20" r="17" fill="none" stroke="#d9dee7" stroke-width="2.4"/><circle cx="20" cy="20" r="11.5" fill="none" stroke="#aab3c2" stroke-opacity=".45" stroke-width="1.2"/>
-      <circle cx="20" cy="20" r="2.6" fill="#d9dee7"/><path class="h" d="M20 3 A17 17 0 0 1 36.6 16.4" fill="none" stroke="#3d8bff" stroke-width="2.6" stroke-linecap="round"/>
-    </svg>
-    AEGIS
-  </a>
-  <nav class="soc" aria-label="Aegis elsewhere">
-    <a href="https://x.com/AegisLiq" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a>
-    <a href="https://t.me/AegisHQ" aria-label="Telegram chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5l18.8-7.2c.9-.3 1.7.2 1.5 1.4z"/></svg></a>
-    <a href="https://t.me/AegisLiqs" aria-label="Live liquidations channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l2.5-6 4 12 2.5-6h5"/></svg></a>
-    <a class="tg bot-link" href="https://t.me/AegisLiqBot">Open in Telegram</a>
+  <a class="brand" href="/" aria-label="Aegis home"><svg viewBox="0 0 40 40" aria-hidden="true" style="overflow:visible"><circle cx="20" cy="20" r="17" fill="none" stroke="#d9dee7" stroke-width="2.4"/><circle cx="20" cy="20" r="11.5" fill="none" stroke="#aab3c2" stroke-opacity=".45" stroke-width="1.2"/><circle cx="20" cy="20" r="2.6" fill="#d9dee7"/><path d="M20 3 A17 17 0 0 1 36.6 16.4" fill="none" stroke="#3d8bff" stroke-width="2.6" stroke-linecap="round"/></svg>AEGIS</a>
+  <nav class="nav" aria-label="Sections and links">
+    <a class="txt" href="#breach">Breach</a><a class="txt" href="#line">Thresholds</a><a class="txt" href="#stress">Stress test</a><a class="txt" href="#holders">Holders</a>
+    <a class="ico" href="https://x.com/AegisLiq" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg></a><a class="ico" href="https://t.me/AegisHQ" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5l18.8-7.2c.9-.3 1.7.2 1.5 1.4z"/></svg></a>
+    <a class="btn bot-link" href="https://t.me/AegisLiqBot">Launch bot</a>
   </nav>
 </div></header>
-<div class="ticker" id="ticker" aria-label="Liquidation ticker" hidden><div class="track" id="track"></div></div>
 
 <main>
-  <section class="wrap hero">
-    <div>
-      <h1>Hold the line.</h1>
-      <div class="today" id="today" aria-live="polite" hidden>
-        <b id="usd">$0</b>
-        <span>liquidated on Hyperliquid in the last 24 hours<span id="count"></span></span>
+  <section class="hero"><div class="wrap">
+    <h1>Hold the line</h1>
+    <div class="ring" id="today" aria-live="polite">
+      <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="186" fill="none" stroke="rgba(170,179,194,.10)" stroke-width="2"/>
+        <circle cx="200" cy="200" r="168" fill="none" stroke="rgba(170,179,194,.14)" stroke-width="10"/>
+        <circle class="fill" id="arc" cx="200" cy="200" r="168" fill="none" stroke="#3d8bff" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 1056" transform="rotate(-90 200 200)"/>
+        <circle cx="200" cy="200" r="118" fill="none" stroke="rgba(170,179,194,.08)" stroke-width="1"/></svg>
+      <div class="in"><b id="usd">$0</b><span class="sub">liquidated · last 24h</span></div>
+    </div>
+    <p class="big" id="count"></p>
+    <p class="lede">Aegis watches your Hyperliquid and Binance Futures positions and warns you on Telegram before the market takes them, with the smallest move that keeps you in. Alerts are free. Holders are shielded.</p>
+    <div class="acts"><a class="btn bot-link" href="https://t.me/AegisLiqBot">Launch bot</a><a class="btn ghost" href="#stress">Stress test</a></div>
+    <p class="note">Hyperliquid needs only your address. Binance uses a read-only key.</p>
+  </div></section>
+
+  <section class="blk" id="breach"><div class="wrap">
+    <div class="blk-h"><h2><i class="live" aria-hidden="true"></i>The Breach</h2><a href="https://t.me/AegisLiqs">Join the channel</a></div>
+    <div class="tiles" id="rows"><div class="empty">Watching every large order on Hyperliquid. Liquidations land here the moment they happen.</div></div>
+  </div></section>
+
+  <section class="blk" id="line"><div class="wrap">
+    <div class="blk-h"><h2>Three thresholds</h2><span class="k">distance to liquidation</span></div>
+    <div class="scale" aria-hidden="true">
+      <div class="mk" style="left:20%;--c:var(--red)"><span>Shield 4%</span><i></i></div>
+      <div class="mk" style="left:40%;--c:var(--brace)"><span>Brace 8%</span><i></i></div>
+      <div class="mk" style="left:75%;--c:var(--blue)"><span>Watch 15%</span><i></i></div>
+      <div class="ends"><span>Liquidation</span><span>20%</span></div>
+    </div>
+    <div class="lv">
+      <div style="--c:var(--blue)"><b>15%</b><h3>Watch</h3><p>The first heads-up. Sooner on a coin that moves a lot.</p></div>
+      <div style="--c:var(--brace)"><b>8%</b><h3>Brace</h3><p>About one normal two-hour move away. This is when you act.</p></div>
+      <div style="--c:var(--red)"><b>4%</b><h3>Shield</h3><p>Repeats every ten minutes and ignores mute. Holders get pulled back here.</p></div>
+    </div>
+  </div></section>
+
+  <section class="blk" id="stress"><div class="wrap">
+    <div class="blk-h"><h2>Stress test</h2><span class="k">last 30 days</span></div>
+    <div class="stress wick">
+      <div class="intro"><p>Pick a coin, a side and your leverage. Every hour of the last month is treated as an entry and held for a day. You see how often it would have been wiped.</p></div>
+      <div>
+        <form class="gf-grid" id="wickForm" autocomplete="off" novalidate>
+          <label class="gf-cell c2"><span class="gf-lbl">Coin</span><select class="gf-val" id="wCoin"><option>ETH</option></select></label>
+          <div class="gf-cell c2" role="group" aria-labelledby="wSideL"><span class="gf-lbl" id="wSideL">Side</span>
+            <span class="gf-row gf-tog" id="wSide"><button type="button" class="gf-val" data-v="long" aria-pressed="true">Long</button><button type="button" class="gf-val" data-v="short" aria-pressed="false">Short</button></span></div>
+          <label class="gf-cell c2"><span class="gf-lbl">Leverage</span>
+            <span class="gf-row"><input class="gf-val hug" id="wLev" type="number" inputmode="decimal" min="1" value="20"><span class="gf-u">x</span></span>
+            <span class="gf-hint" id="wMax">&nbsp;</span></label>
+        </form>
+        <div aria-live="polite">
+          <div class="gf-outs">
+            <div class="gf-cell out gf-out"><span class="gf-lbl">Wiped</span><span class="v" id="oRate">–</span><span class="gf-hint">of day-long holds</span></div>
+            <div class="gf-cell out gf-out"><span class="gf-lbl">Deepest move</span><span class="v" id="oWorst">–</span><span class="gf-hint">against you in a day</span></div>
+            <div class="gf-cell out gf-out"><span class="gf-lbl">Held up to</span><span class="v" id="oSafe">–</span><span class="gf-hint">in 95% of holds</span></div>
+          </div>
+          <div class="wick-foot"><span id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/AegisLiqBot">Protect the real one</a></div>
+        </div>
       </div>
-      <p class="lede">Aegis watches your Hyperliquid and Binance Futures positions, warns you on Telegram before they're gone, and works out the cheapest way to save them. Alerts are free. Hold $AEGIS and it saves you too.</p>
-      <a class="cta bot-link" href="https://t.me/AegisLiqBot">Guard my wallet</a>
-      <p class="ctanote">Hyperliquid needs only your address. Binance takes a read-only key, so it can't trade or withdraw.</p>
     </div>
-    <div class="tape" aria-label="Live liquidations on Hyperliquid">
-      <h2><i class="live" aria-hidden="true"></i>Live liquidations<a class="uw" href="https://t.me/AegisLiqs">The Breach</a></h2>
-      <ul class="rows" id="rows"><li class="empty">Watching every big order on Hyperliquid. Liquidations show up here the moment they happen.</li></ul>
+  </div></section>
+
+  <section class="blk"><div class="wrap">
+    <div class="blk-h"><h2>Inside every alert</h2></div>
+    <div class="rows2">
+      <div><h3>Countdown</h3><p>When price is closing in fast you see the pace and the time left, like 1.2% a minute and about six minutes to go.</p></div>
+      <div><h3>Exit plan</h3><p>The smallest fix across all your positions: trim ETH by 30% or add $480. It also shows how far the market has to fall to take the whole account.</p></div>
+      <div><h3>Adaptive</h3><p>4% means little on a coin that swings 10% an hour. Thresholds stretch to each coin's normal range.</p></div>
+      <div><h3>Read-only</h3><p>No sign-up and no private keys. Hyperliquid needs an address, Binance a read-only key that can't trade or withdraw.</p></div>
     </div>
-  </section>
 
-  <section class="wrap film" hidden aria-label="Aegis in 15 seconds">
-    <figure><video id="film" src="/assets/video/launch.mp4" poster="/assets/video/launch.jpg" muted loop playsinline preload="metadata"></video>
-      <button class="sound" id="sound" type="button">Sound on</button></figure>
-  </section>
-
-  <section class="wrap heads" aria-label="Alert levels">
-    <div class="head g"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/growl.webm" autoplay loop muted playsinline></video></div><strong>Watch</strong><p>15% from liquidation, or two normal swings on a wild coin.</p></div>
-    <div class="head b"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bark.webm" autoplay loop muted playsinline></video></div><strong>Brace</strong><p>8%, or one normal 2-hour swing. Time to act.</p></div>
-    <div class="head t"><div class="orb" aria-hidden="true"><span></span><video src="/assets/emoji/bite.webm" autoplay loop muted playsinline></video></div><strong>Shield</strong><p>4%. Repeats every 10 minutes and ignores mute.</p></div>
-  </section>
-
-  <section class="wrap wick" aria-labelledby="wickTitle">
-    <div class="wick-head">
-      <h2 id="wickTitle">Wick test</h2>
-      <p>Would your trade have survived the last 30 days? Every hour is an entry, held for 24 hours.</p>
-    </div>
-    <div class="wick-body">
-    <form class="gf-grid" id="wickForm" autocomplete="off" novalidate>
-      <label class="gf-cell c2"><span class="gf-lbl">Coin</span>
-        <select class="gf-val" id="wCoin"><option>ETH</option></select></label>
-      <div class="gf-cell c2" role="group" aria-labelledby="wSideL"><span class="gf-lbl" id="wSideL">Side</span>
-        <span class="gf-row gf-tog" id="wSide">
-          <button type="button" class="gf-val" data-v="long" aria-pressed="true">Long</button>
-          <button type="button" class="gf-val" data-v="short" aria-pressed="false">Short</button>
-        </span></div>
-      <label class="gf-cell c2"><span class="gf-lbl">Leverage</span>
-        <span class="gf-row"><input class="gf-val hug" id="wLev" type="number" inputmode="decimal" min="1" value="20"><span class="gf-u">x</span></span>
-        <span class="gf-hint" id="wMax">&nbsp;</span></label>
-    </form>
-    <div aria-live="polite">
-      <div class="gf-outs">
-        <div class="gf-cell out gf-out"><span class="gf-lbl">Wicked out</span><span class="v" id="oRate">–</span><span class="gf-hint">of 24h holds</span></div>
-        <div class="gf-cell out gf-out"><span class="gf-lbl">Worst wick</span><span class="v" id="oWorst">–</span><span class="gf-hint">against you in 24h</span></div>
-        <div class="gf-cell out gf-out"><span class="gf-lbl">Safe up to</span><span class="v" id="oSafe">–</span><span class="gf-hint">survived 95% of holds</span></div>
+    <div class="hold" id="holders">
+      <div><span class="k">For holders</span><h2 style="margin-top:14px">Hold $AEGIS.<br><em>Get pulled back from the edge.</em></h2></div>
+      <div><p>At Shield, Aegis trims just enough of your Hyperliquid position to put distance back between you and liquidation, then moves the freed margin back in. You approve it once from your wallet. It only ever reduces and it can never withdraw.</p>
+        <div class="token" id="token" hidden><span class="k">Contract · <span id="chain"></span></span>
+          <div class="ca"><code id="ca"></code><button type="button" id="copy">Copy</button></div>
+          <div class="links"><a class="btn" id="buy" href="#">Buy</a><a class="btn ghost" id="chart" href="#">Chart</a></div></div>
       </div>
-      <div class="wick-foot"><span id="oMsg">&nbsp;</span><a class="bot-link wick-link" href="https://t.me/AegisLiqBot">Guard the real thing</a></div>
     </div>
-    </div>
-  </section>
-
-  <section class="wrap more">
-    <div><h3>How long you've got</h3><p>When price is closing in, alerts show the speed and the time left: closing 1.2% a minute, liquidation in about 6 minutes.</p></div>
-    <div><h3>The cheapest way out</h3><p>Aegis looks across all your positions and finds the smallest move that gets you safe. Cut ETH 30%, or add $480. It also tells you how big a market drop takes the whole account.</p></div>
-    <div><h3>Wild coins warn earlier</h3><p>4% away means nothing on a coin that swings 10% an hour. Aegis learns each coin's normal swing and warns you by that, not just a flat number.</p></div>
-  </section>
-
-  <section class="wrap next">
-    <span class="soon">For holders</span>
-    <p><b>Auto-save.</b> Alerts are free. Hold $AEGIS and Aegis also acts: at Shield it closes just enough of the position to pull you back. You approve it once from your wallet, it only ever reduces, and it can't withdraw.</p>
-  </section>
-
-  <section class="wrap demo" hidden aria-labelledby="demoTitle">
-    <div class="demo-text">
-      <h2 id="demoTitle">Watch it save a trade</h2>
-      <p>A real 40x BTC long on Hyperliquid, pushed toward liquidation on purpose. Watch at 11.5%, Brace at 5.3%, Shield at 3.5%. Then Aegis closes half the position on its own.</p>
-      <a class="cta bot-link" href="https://t.me/AegisLiqBot">Guard my wallet</a>
-    </div>
-    <figure><video src="/assets/video/demo.mp4" poster="/assets/video/demo.jpg" controls playsinline preload="none"></video></figure>
-  </section>
-
-  <section class="wrap token" id="token" hidden>
-    <h3>$AEGIS</h3>
-    <div class="ca"><code id="ca"></code><button type="button" id="copy">Copy</button></div>
-    <span id="chain" style="color:var(--faint)"></span>
-    <nav class="links"><a id="buy" href="#">Buy</a><a id="chart" href="#">Chart</a></nav>
-  </section>
+  </div></section>
 </main>
 
 <footer><div class="wrap">
-  <nav class="links"><a href="https://x.com/AegisLiq">X @AegisLiq</a><a href="https://t.me/AegisHQ">Chat</a><a href="https://t.me/AegisLiqs">Live liqs</a><a class="bot-link" href="https://t.me/AegisLiqBot">Bot</a></nav>
-  <span>No keys, no sign-up. Read-only: Aegis never asks for a private key.</span>
-  <span>A warning, not insurance.</span>
+  <nav><a href="https://x.com/AegisLiq">X</a><a href="https://t.me/AegisHQ">Telegram</a><a href="https://t.me/AegisLiqs">The Breach</a><a class="bot-link" href="https://t.me/AegisLiqBot">Bot</a></nav>
+  <span>Alerts are a warning, not insurance.</span>
 </div></footer>
-
 <script>
 const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" : "";   // preview site borrows live data
 
@@ -345,9 +270,6 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
   const ago = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago"; };
   let shown = new Set(), first = true, shownUsd = 0, tickSig = "";
 
-  // the shield's three heads wake one after another, once, then idle
-  const heads = document.querySelectorAll(".mark .h");
-  heads.forEach((h, i) => { h.style.opacity = .25; setTimeout(() => h.style.opacity = 1, 400 + i * 350); });
 
   function countTo(el, from, to) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || from === to) { el.textContent = usd(to); return; }
@@ -361,31 +283,24 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
       const s = await (await fetch(API + "/api/stats", { cache: "no-store" })).json();
       if (s.bot) document.querySelectorAll(".bot-link").forEach(a => a.href = "https://t.me/" + s.bot + "?start=site");
       const u24 = s.usd_24h ?? s.usd ?? 0, n24 = s.count_24h ?? s.count ?? 0;
-      $("today").hidden = !(n24 > 0);
       countTo($("usd"), shownUsd, u24); shownUsd = u24;
+      const frac = Math.min(1, u24 / 150e6);   // the ring fills toward $150M in a day
+      $("arc").setAttribute("stroke-dasharray", (1056 * Math.max(.02, frac)).toFixed(0) + " 1056");
       const big = s.biggest_24h || s.biggest;
       $("count").innerHTML = big ? 'biggest: <em class="lost">' + usd(big.usd) + "</em> " + String(big.coin).replace(/[^A-Za-z0-9]/g, "") + " " + (big.side === "short" ? "short" : "long") : "";
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Aegis is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC");
-        $("buy").href = "https://pancakeswap.finance/swap?chain=bsc&outputCurrency=" + s.ca; $("chart").href = "https://dexscreener.com/bsc/" + s.ca; }
+        $("buy").href = s.buy || ("https://pancakeswap.finance/swap?chain=bsc&outputCurrency=" + s.ca); $("chart").href = "https://dexscreener.com/bsc/" + s.ca; }
       const ul = $("rows"), recent = (s.recent || []).slice().sort((x, y) => y.t - x.t).slice(0, 6);
       if (recent.length) {
         ul.innerHTML = "";
         for (const e of recent) {
-          const key = e.t + e.coin + e.usd, li = document.createElement("li");
-          li.className = e.side + (!first && !shown.has(key) ? " new" : "");
-          li.innerHTML = `<span class="amt">${usd(e.usd)}</span><span class="coin">${e.coin} ${e.side}</span><span class="meta">at ${px(e.px)} · ${ago(e.t)}</span>`;
+          const key = e.t + e.coin + e.usd, li = document.createElement("div");
+          li.className = "tile " + e.side + (!first && !shown.has(key) ? " new" : "");
+          li.innerHTML = `<span class="amt">${usd(e.usd)}</span><span class="who"><span>${e.coin} ${e.side}</span><span>${px(e.px)} · ${ago(e.t)}</span></span>`;
           ul.appendChild(li); shown.add(key);
         }
-      }
-      const all = (s.recent || []).slice().sort((x, y) => y.t - x.t), sig = all.map(e => e.t + e.coin).join();
-      if (all.length && sig !== tickSig) {
-        tickSig = sig;
-        const one = all.map(e => `<span class="${e.side}"><b>${e.side === "long" ? "▼" : "▲"} ${usd(e.usd)}</b><i>${e.coin}</i>${e.side} rekt at ${px(e.px)}</span>`).join("");
-        const tr = $("track"); tr.innerHTML = one + one;
-        $("ticker").hidden = false;
-        tr.style.setProperty("--dur", Math.max(30, tr.scrollWidth / 2 / 70) + "s");
       }
       first = false;
     } catch (e) { /* keep the last good view */ }
@@ -436,12 +351,10 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
         setOut($("oRate"), pct, v => Math.round(v) + "%", pct > 25 ? "bad" : pct > 5 ? "warn" : "good");
         setOut($("oWorst"), d.worst_pct, v => v.toFixed(1) + "%");
         setOut($("oSafe"), d.safe_lev, v => Math.round(v) + "x", "good");
-        $("oMsg").textContent = pct === 0 ? `${L}x survived every hold.` : pct > 25 ? `${L}x got wicked out a lot.` : `${L}x mostly made it.`;
+        $("oMsg").textContent = pct === 0 ? `${L}x held every time.` : pct > 25 ? `${L}x got wiped a lot.` : `${L}x mostly held.`;
         document.querySelector(".wick-link").classList.toggle("hot", pct > 25);
       } catch (e) { if (my === seq) $("oMsg").textContent = "Couldn't reach the server."; }
     }
-    const wl = document.querySelector(".wick-link");
-    wl.addEventListener("pointermove", e => { const r = wl.getBoundingClientRect(); wl.style.setProperty("--mx", (e.clientX - r.left) + "px"); wl.style.setProperty("--my", (e.clientY - r.top) + "px"); });
     lev.addEventListener("input", () => { hug(lev); later(); });
     sel.addEventListener("change", () => { hugSel(); run(); });
     fetch(API + "/api/coins").then(r => r.json()).then(list => {
@@ -453,16 +366,6 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
       run();
     }).catch(run);
   })();
-
-  // the film plays only while it's on screen
-  const film = $("film");
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-    new IntersectionObserver(([e]) => e.isIntersecting ? film.play().catch(() => {}) : film.pause(), { threshold: .4 }).observe(film);
-  else film.controls = true;
-  $("sound").addEventListener("click", () => {
-    film.muted = !film.muted; $("sound").textContent = film.muted ? "Sound on" : "Sound off";
-    if (!film.muted) { film.currentTime = 0; film.play().catch(() => {}); }
-  });
 
   $("copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("ca").textContent); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1500); } catch (e) {}
