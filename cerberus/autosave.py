@@ -5,6 +5,9 @@ How it stays safe:
   Agent wallets can place and cancel orders. They cannot withdraw or transfer anything.
 - The only order this module ever sends is a reduce-only IOC close (`market_close`). There is no code path
   that opens or increases a position.
+- On an isolated position, closing part of it frees margin but leaves the liquidation price where it was. So after
+  the close Cerberus moves that freed margin (the user's own USDC) back into the same position, which is what actually
+  pushes liquidation away. Same account, same coin, never more than was freed. AUTOSAVE_REFILL=0 turns this off.
 - Agent keys are generated here and stored encrypted (AES-GCM) with CERB_VAULT_KEY, which lives only in the
   server's environment. Without that key the feature is off.
 - Per wallet: one action per coin per cooldown, a daily cap, a max % per action. Global kill switch (owner).
@@ -40,6 +43,7 @@ create table if not exists saves (ts real, address text, coin text, pct real, de
 ENABLED = os.environ.get("CERB_AUTOSAVE", "off").lower()      # off | owner | holders | on
 VAULT = os.environ.get("CERB_VAULT_KEY", "")                     # 64 hex chars
 SLIPPAGE = float(os.environ.get("AUTOSAVE_SLIPPAGE", "0.03") or 0.03)
+REFILL = os.environ.get("AUTOSAVE_REFILL", "1") != "0"
 
 
 def _vault():
@@ -224,9 +228,36 @@ class AutoSave:
         self.db.commit()
         if ok:
             got = f" at ~{filled['px']}" if filled else ""
-            return rule["chat_id"], (f"🛡 <b>Auto-save:</b> {detail}{got}.\n"
+            extra = self._refill(ex, address, pos, filled, sz)
+            return rule["chat_id"], (f"🛡 <b>Auto-save:</b> {detail}{got}.{extra}\n"
                                      f"<i>Cerberus only ever reduces. /autosave to change or stop.</i>")
         return rule["chat_id"], f"⚠️ Auto-save tried to close {pct}% of your {coin} {pos['side']} but Hyperliquid said: {str(res)[:160]}"
+
+    def _refill(self, ex, address, pos, filled, sz):
+        """Isolated only: put the margin the close freed back into what's left, so liquidation actually moves away."""
+        if not REFILL or pos.get("margin_type") != "isolated" or not pos.get("size"):
+            return ""
+        try:
+            done = float(filled["sz"]) if filled else sz
+            freed = (pos.get("margin_used") or 0) * min(done / pos["size"], 1.0)
+            st = ex.info.user_state(address)
+            free = float(st.get("withdrawable") or 0)
+            amt = math.floor(min(freed, free) * 0.99 * 100) / 100
+            if amt < 1:
+                return ""
+            res = ex.update_isolated_margin(amt, pos["coin"])
+            if not (isinstance(res, dict) and res.get("status") == "ok"):
+                return f"\nCouldn't move the freed margin back in: {str(res)[:120]}"
+            self.db.execute("insert into saves values (?,?,?,?,?,?)",
+                            (time.time(), address, pos["coin"], 0, json.dumps({"refill": amt})[:500], -1))
+            self.db.commit()
+            now = _dist(ex.info.user_state(address), pos["coin"], pos["side"])
+            was = pos.get("dist_pct")
+            moved = (f" Liquidation is now {now:.1f}% away" + (f" (was {was:.1f}%)" if was is not None else "") + "."
+                     if now is not None else "")
+            return f"\nMoved the freed ${amt:,.2f} back in as margin.{moved}"
+        except Exception as e:
+            return f"\nCouldn't move the freed margin back in: {str(e)[:120]}"
 
     def _exchange(self, ag, address):
         from eth_account import Account
@@ -237,6 +268,20 @@ class AutoSave:
 def round_down(x, dec):
     f = 10 ** dec
     return math.floor(x * f + 1e-9) / f
+
+
+def _dist(state, coin, side):
+    try:
+        for ap in state.get("assetPositions") or []:
+            p = ap.get("position") or {}
+            if p.get("coin") == coin and p.get("liquidationPx"):
+                liq = float(p["liquidationPx"])
+                mark = float(p["positionValue"]) / abs(float(p["szi"]))
+                d = (mark - liq) / mark * 100 if side == "long" else (liq - mark) / mark * 100
+                return max(d, 0.0)
+    except Exception:
+        pass
+    return None
 
 
 def _filled(res):

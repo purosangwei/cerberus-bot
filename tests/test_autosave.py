@@ -111,6 +111,41 @@ sv.db.execute("delete from saves"); sv.db.commit()
 sv.maybe_save(addr, pos, fx)
 ok("forget deletes the key and stops", len(calls) == n + 1 and sv.agent(addr) is None)
 
+# isolated refill: freed margin goes back into the same position
+sv.db.execute("delete from saves"); sv.db.commit()
+refills = []
+class Info2(Info):
+    n = 0
+    def user_state(self, a):
+        Info2.n += 1
+        return {"withdrawable": "40", "assetPositions": [{"position": {"coin": "BTC", "szi": "0.002",
+                "positionValue": "88", "liquidationPx": "40000" if Info2.n > 1 else "42500"}}]}
+class Ex2(Ex):
+    info = Info2()
+    def update_isolated_margin(self, amt, coin):
+        refills.append((amt, coin)); return {"status": "ok", "response": {"type": "default"}}
+iso = {"coin": "BTC", "side": "long", "size": 0.004, "margin_type": "isolated", "margin_used": 20.0,
+       "dist_pct": 3.5, "fix": {"cut_pct": 50, "cut": None}}
+class Ex3(Ex2):
+    def market_close(self, coin, sz=None, slippage=None):
+        calls.append((coin, sz, slippage))
+        return {"status": "ok", "response": {"type": "order", "data": {"statuses": [{"filled": {"avgPx": "44110", "totalSz": "0.002"}}]}}}
+sv.start_link(111, addr); sv.db.execute("update agents set approved=1"); sv.set(addr, on_=1); sv.db.commit()
+r = sv.maybe_save(addr, iso, lambda ag, a: Ex3())
+ok("isolated: freed margin moved back in", refills and refills[-1][1] == "BTC" and abs(refills[-1][0] - 9.9) < 1e-9, refills)
+ok("isolated: tells the user liquidation moved", r and "Moved the freed $9.90" in r[1] and "now 9.1% away (was 3.5%)" in r[1], r)
+n = len(refills)
+sv.db.execute("delete from saves"); sv.db.commit()
+sv.maybe_save(addr, dict(iso, margin_type="cross"), lambda ag, a: Ex3())
+ok("cross: no refill", len(refills) == n)
+sv.db.execute("delete from saves"); sv.db.commit()
+class Ex4(Ex3):
+    class info(Info2):
+        def user_state(self, a): return {"withdrawable": "3", "assetPositions": []}
+    info = info()
+sv.maybe_save(addr, iso, lambda ag, a: Ex4())
+ok("refill never more than is free", refills[-1][0] == 2.97, refills[-1])
+
 AS.ENABLED = "owner"
 ok("owner mode: only the owner", not AS.available(222))
 AS.ENABLED = "off"
