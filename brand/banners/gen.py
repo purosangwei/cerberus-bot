@@ -1,7 +1,7 @@
 import asyncio
 from playwright.async_api import async_playwright
 SHIELD='<svg viewBox="0 0 100 108"><path d="M50 6 L90 21 V50 C90 76 72 92 50 102 C28 92 10 76 10 50 V21 Z" fill="none" stroke="#f0b90b" stroke-width="7" stroke-linejoin="round"/><circle cx="31" cy="50" r="8" fill="#ffe27a"/><circle cx="50" cy="42" r="8" fill="#ff8a3d"/><circle cx="69" cy="50" r="8" fill="#ff4d5e"/></svg>'
-def page(w,h,k,name,word="Cerberus",chip=False,links=False,url=True,stack=False):
+def page(w,h,k,name,word="Cerberus",chip=False,links=False,url=True,stack=False,hold=True):
     lv='<div class="lv"><span><i style="background:#ffe27a"></i>Growl 15%</span><span><i style="background:#ff8a3d"></i>Bark 8%</span><span><i style="background:#ff4d5e"></i>Bite 4%</span></div>'
     lk=('<div class="lk"><span><em>Bot</em>@CerberusShieldBot</span><span><em>Live liqs</em>@CerberusUnderworld</span>'
         '<span><em>Chat</em>@CerberusERC20</span><span><em>X</em>@cerberuShield</span><span class="y"><em>Web</em>app-cerber.us</span></div>') if links else ''
@@ -26,9 +26,11 @@ h1{{font-weight:{500 if word.startswith("$") else 300};font-size:{104*k:.0f}px;l
 .lk span{{display:flex;flex-direction:column;align-items:center;font-size:{21*k:.0f}px;color:#f7f3e6}}
 .lk em{{font-style:normal;font-size:{15*k:.0f}px;color:#857a5c}} .lk .y{{color:#f0b90b}}
 .chip{{font-size:{19*k:.0f}px;font-weight:600;letter-spacing:.06em;color:#000;background:#f0b90b;border-radius:999px;padding:{6*k:.0f}px {18*k:.0f}px}}
+
+.hold{{font-size:{27*k:.0f}px;font-weight:400;color:#f7f3e6;letter-spacing:.01em}} .hold b{{font-weight:600;color:#f0b90b}}
 .url{{position:absolute;right:{56*k:.0f}px;top:{40*k:.0f}px;color:#f0b90b;font-size:{24*k:.0f}px}}
 </style></head><body><div class="grid"></div>{'<div class="url">app-cerber.us</div>' if url else ''}
-<div class="wrap">{head}<div class="txt"><p class="tag">Don't wake up liquidated.</p><p class="ven">Hyperliquid &amp; Binance Futures</p></div>{lv}{lk}{'<span class="chip">NOW ON BSC</span>' if chip else ''}</div></body></html>'''
+<div class="wrap">{head}<div class="txt"><p class="tag">Don't wake up liquidated.</p><p class="ven">Hyperliquid &amp; Binance Futures</p></div>{lv}{'<p class="hold">Alerts are free. <b>Holders get saved.</b></p>' if hold else ''}{lk}{'<span class="chip">NOW ON BSC</span>' if chip else ''}</div></body></html>'''
 SETS=[("cerberus-dexscreener-header",1500,500,1,dict(word="$CERBERUS",chip=True)),
       ("cerberus-og-image",1200,630,1,dict(links=False,url=True)),
       ("cerberus-telegram-post",1280,640,1,dict(links=True,url=False)),
