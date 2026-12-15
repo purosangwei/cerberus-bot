@@ -57,7 +57,8 @@ h1 { font-size: clamp(46px, 6.6vw, 86px); line-height: 1; font-weight: 300; lett
 .today { margin-top: 30px; }
 .today b { display: block; font-size: clamp(54px, 7.4vw, 96px); line-height: 1; font-weight: 500; letter-spacing: -.02em; color: var(--mint); font-variant-numeric: tabular-nums; text-shadow: 0 0 40px rgba(240,185,11,.28); }
 .today > span { display: block; margin-top: 8px; color: var(--muted); font-size: 16px; }
-.today #count::before { content: " · "; color: var(--faint); }
+.today #count:not(:empty)::before { content: " · "; color: var(--faint); }
+.today #count { color: var(--fg); }
 
 .tape { border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(180deg, rgba(70,54,6,.35), rgba(28,22,4,.15));
   padding: 8px 0; min-height: 440px; overflow: hidden; position: relative; }
@@ -353,7 +354,8 @@ footer .wrap { padding-top: 26px; padding-bottom: 40px; color: var(--faint); fon
       const u24 = s.usd_24h ?? s.usd ?? 0, n24 = s.count_24h ?? s.count ?? 0;
       $("today").hidden = !(n24 > 0);
       countTo($("usd"), shownUsd, u24); shownUsd = u24;
-      $("count").textContent = n24.toLocaleString("en-GB") + " big positions";
+      const big = s.biggest_24h || s.biggest;
+      $("count").textContent = big ? "biggest: " + usd(big.usd) + " " + big.coin + " " + big.side : "";
       $("storm").classList.toggle("on", !!s.storm);
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Cerberus is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC");

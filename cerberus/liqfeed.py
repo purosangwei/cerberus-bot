@@ -70,14 +70,16 @@ class Feed:
         except Exception:
             h = None
         if h is None:   # first run: start from today's totals so far, filed under this hour
-            h = {int(time.time() // 3600): [self.stats.get("count", 0), self.stats.get("usd", 0.0)]}
+            h = {int(time.time() // 3600): [self.stats.get("count", 0), self.stats.get("usd", 0.0), self.stats.get("biggest")]}
         return h
 
     def _last24(self):
         now = int(time.time() // 3600)
         for k in [k for k in self.hours if k <= now - 24]:
             del self.hours[k]
-        return sum(v[0] for v in self.hours.values()), sum(v[1] for v in self.hours.values())
+        bigs = [v[2] for v in self.hours.values() if len(v) > 2 and v[2]]
+        big = max(bigs, key=lambda e: e["usd"]) if bigs else None
+        return sum(v[0] for v in self.hours.values()), sum(v[1] for v in self.hours.values()), big
 
     def _save(self):
         try:
@@ -91,7 +93,7 @@ class Feed:
             if self.stats.get("day") != self._today():
                 self.stats = self._load()
             s = dict(self.stats)
-            s["count_24h"], s["usd_24h"] = self._last24()
+            s["count_24h"], s["usd_24h"], s["biggest_24h"] = self._last24()
             s["storm"] = self.storm()
             s["storm_why"] = self.storm_why if s["storm"] else ""
             s["btc"] = self.mids.get("BTC")
@@ -269,8 +271,12 @@ class Feed:
             if not s["biggest"] or usd > s["biggest"]["usd"]:
                 s["biggest"] = ev
             s["recent"] = ([ev] + s["recent"])[:60]
-            b = self.hours.setdefault(int(time.time() // 3600), [0, 0.0])
+            b = self.hours.setdefault(int(time.time() // 3600), [0, 0.0, None])
+            while len(b) < 3:
+                b.append(None)
             b[0] += 1; b[1] += usd
+            if not b[2] or usd > b[2]["usd"]:
+                b[2] = {"coin": coin, "side": side, "usd": usd}
             self._last24()
             self._save()
             try:
