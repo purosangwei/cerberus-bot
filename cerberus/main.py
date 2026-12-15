@@ -762,7 +762,7 @@ class Bot:
             self.saver.killed = sub == "kill"
             return self.send(chat, "🛑 Auto-save stopped for everyone." if self.saver.killed else "Auto-save running again.")
         if not AS.available(chat):
-            return self.send(chat, "🛡 <b>Automated de-risking is coming soon.</b>\nAt 🔴 Shield, Aegis will "
+            return self.send(chat, "🛡 <b>Automated de-risking is coming soon.</b>\nAt 🔴 Shield, Aegis "
                                    "places a reduce-only order sized to restore a safe margin buffer. You approve it once from your own "
                                    "wallet. Reduce-only, no withdrawal permissions.", BACK_KB, html=True)
         ws = self.store.watches(chat)
