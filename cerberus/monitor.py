@@ -187,7 +187,8 @@ def check(store, fetch_state, now=None, factor=1.0, mkt=None, only=None):
                         store.set_level(chat, addr, key, rel, alerted=False)
                         if LEVELS.index(prev) >= LEVELS.index("danger"):
                             label = "account margin" if is_acct else f"{key} {it['side']}"
-                            msgs.append((chat, f"{ICON[rel]} {name}: {label} back to {rel}.", None))
+                            word = {"safe": "safe", "warn": "Watch", "danger": "Brace", "critical": "Shield"}.get(rel, rel)
+                            msgs.append((chat, f"{ICON[rel]} {name}: {label} back to {word}.", None))
                 if cur == "critical" and not is_acct:
                     crit.append((addr, it))
             for key in store.keys(chat, addr):
