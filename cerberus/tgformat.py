@@ -72,13 +72,17 @@ def status_caption(account, positions, wallet, max_lines=6):
     risky = [p for p in positions if p["level"] != "safe"]
     worst = max([account["level"]] + [p["level"] for p in positions], key=order.index)
     n = len(positions)
+    venue = {"binance": "Binance Futures", "hyperliquid": "Hyperliquid"}.get((positions[0].get("venue") if positions else "") or "", "")
+    tag = f" · {venue}" if venue else ""
     if risky:
-        head = f"{DOT[worst]} <b>{_e(wallet)}</b> · {len(risky)} need{'s' if len(risky) == 1 else ''} attention"
+        head = f"{DOT[worst]} <b>{_e(wallet)}</b>{tag} · {len(risky)} need{'s' if len(risky) == 1 else ''} attention"
     elif account["level"] != "safe":
-        head = f"{DOT[worst]} <b>{_e(wallet)}</b> · account margin high"
+        head = f"{DOT[worst]} <b>{_e(wallet)}</b>{tag} · account margin high"
     else:
-        head = f"{DOT['safe']} <b>{_e(wallet)}</b> · all clear"
-    lines = [head, f"{_money(account['value'])} · margin {account['ratio_pct'] or 0:.0f}% · {n} position{'s' if n != 1 else ''}"]
+        head = f"{DOT['safe']} <b>{_e(wallet)}</b>{tag} · all clear"
+    iso = positions and all(p.get("margin_type") == "isolated" for p in positions)
+    margin = "isolated" if iso else f"margin {account['ratio_pct'] or 0:.0f}%"
+    lines = [head, f"{_money(account['value'])} · {margin} · {n} position{'s' if n != 1 else ''}"]
     if risky:
         lines.append("")
         for p in risky[:max_lines]:
