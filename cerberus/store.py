@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import threading
 import time
 
 from . import config as C
@@ -21,6 +22,7 @@ class Store:
         path = path or os.path.join(C.DATA_DIR, "aegis.db")
         fresh = not os.path.exists(path)
         self.db = sqlite3.connect(path, check_same_thread=False)
+        self._lk = threading.RLock()       # one connection shared by several threads: one statement at a time
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         old = os.path.join(os.path.dirname(path), "cerberus.db")
@@ -77,12 +79,14 @@ class Store:
 
     # settings / actions
     def get(self, k, default=None):
-        r = self.db.execute("select v from settings where k=?", (k,)).fetchone()
+        with self._lk:
+            r = self.db.execute("select v from settings where k=?", (k,)).fetchone()
         return r["v"] if r else default
 
     def put(self, k, v):
-        self.db.execute("insert or replace into settings values (?,?)", (k, str(v)))
-        self.db.commit()
+        with self._lk:
+            self.db.execute("insert or replace into settings values (?,?)", (k, str(v)))
+            self.db.commit()
 
     def log_action(self, coin, kind, detail, live):
         self.db.execute("insert into actions values (?,?,?,?,?)", (time.time(), coin, kind, detail, int(live)))
