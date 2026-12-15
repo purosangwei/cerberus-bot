@@ -68,8 +68,11 @@ section.blk { padding: 110px 0 0; }
 
 /* the breach: a grid of tiles */
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
-.tile { background: var(--bg); padding: 26px 24px; min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; transition: background .6s; }
-.tile.new { background: rgba(255,77,94,.08); }
+.tile { background: var(--bg); padding: 26px 24px; min-height: 132px; }
+.tile .c { display: flex; flex-direction: column; justify-content: space-between; height: 100%; transition: opacity .32s ease, transform .32s ease, filter .32s ease; }
+.tile.out .c { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+.tile.flash { animation: flash 1.8s ease-out; }
+@keyframes flash { 0% { background: rgba(255,77,94,.22); box-shadow: inset 0 0 0 1px rgba(255,77,94,.6); } 100% { background: var(--bg); box-shadow: inset 0 0 0 1px transparent; } }
 .tile .amt { font-size: 24px; line-height: 1; color: var(--red); } .tile.short .amt { color: var(--safe); }
 .tile .who { display: flex; justify-content: space-between; margin-top: 18px; font-size: 11px; color: var(--muted); letter-spacing: .08em; }
 .tiles .empty { grid-column: 1 / -1; background: var(--bg); padding: 34px 24px; color: var(--faint); }
@@ -161,7 +164,7 @@ footer nav { display: flex; gap: 22px; } footer nav a { text-decoration: none; c
   section.blk { padding-top: 80px; }
 }
 @media (max-width: 520px) { .tiles { grid-template-columns: 1fr; } .nav { gap: 10px; } .nav .btn { display: none; } .mk span { font-size: 9px; letter-spacing: .14em; } }
-@media (prefers-reduced-motion: reduce) { .live { animation: none; } .ring .fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .live, .tile.flash { animation: none; } .ring .fill, .tile .c { transition: none; } }
 </style>
 </head>
 <body>
@@ -293,19 +296,45 @@ const API = /onrender\.com$/.test(location.hostname) ? "https://app-cerber.us" :
       if (s.storm) $("stormText").textContent = "⛈ Storm mode is on: " + s.storm_why + ". Aegis is checking every 5 seconds.";
       if (s.ca) { $("token").hidden = false; $("ca").textContent = s.ca; $("chain").textContent = "on " + (s.chain || "BSC");
         $("buy").href = s.buy || ("https://pancakeswap.finance/swap?chain=bsc&outputCurrency=" + s.ca); $("chart").href = "https://dexscreener.com/bsc/" + s.ca; }
-      const ul = $("rows"), recent = (s.recent || []).slice().sort((x, y) => y.t - x.t).slice(0, 6);
-      if (recent.length) {
-        ul.innerHTML = "";
-        for (const e of recent) {
-          const key = e.t + e.coin + e.usd, li = document.createElement("div");
-          li.className = "tile " + e.side + (!first && !shown.has(key) ? " new" : "");
-          li.innerHTML = `<span class="amt">${usd(e.usd)}</span><span class="who"><span>${e.coin} ${e.side}</span><span>${px(e.px)} · ${ago(e.t)}</span></span>`;
-          ul.appendChild(li); shown.add(key);
-        }
-      }
+      breach.feed((s.recent || []).slice().sort((x, y) => y.t - x.t));
       first = false;
     } catch (e) { /* keep the last good view */ }
   }
+  // The Breach: 3 latest tiles + 3 that cycle through earlier ones, every change fades out and back in
+  const breach = (() => {
+    const box = $("rows"), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let pool = [], tiles = [], seen = new Set(), cyc = 5, slot = 3, started = false;
+    const key = (e) => e.t + "|" + e.coin + "|" + e.usd;
+    const html = (e) => `<span class="amt">${usd(e.usd)}</span><span class="who"><span>${e.coin} ${e.side}</span><span>${px(e.px)} · <time data-t="${e.t}">${ago(e.t)}</time></span></span>`;
+    function put(i, e, flash, delay) {
+      const t = tiles[i]; if (!t || !e) return;
+      if (t._k === key(e)) return;
+      t._k = key(e);
+      const swap = () => { t.className = "tile " + e.side; t.firstChild.innerHTML = html(e); t.classList.remove("out");
+        if (flash) { t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash"); } };
+      if (reduced) return swap();
+      setTimeout(() => { t.classList.add("out"); setTimeout(swap, 320); }, delay || 0);
+    }
+    function build() {
+      box.innerHTML = "";
+      tiles = [0, 1, 2, 3, 4, 5].map(i => { const d = document.createElement("div"); d.className = "tile out"; d.innerHTML = "<div class='c'></div>"; box.appendChild(d); return d; });
+    }
+    function feed(list) {
+      if (!list.length) return;
+      if (!started) { build(); started = true; list.slice(0, 6).forEach((e, i) => { tiles[i]._k = null; setTimeout(() => put(i, e, false), 90 * i); }); list.forEach(e => seen.add(key(e))); pool = list; return; }
+      const fresh = list.filter(e => !seen.has(key(e)));
+      list.forEach(e => seen.add(key(e))); pool = list;
+      if (fresh.length) list.slice(0, 3).forEach((e, i) => put(i, e, fresh.some(f => key(f) === key(e)), 80 * i));
+    }
+    setInterval(() => {                       // earlier liquidations rotate through the bottom row
+      if (pool.length <= 6) return;
+      cyc = cyc + 1 >= pool.length ? 3 : cyc + 1;
+      if (tiles.some(t => t._k === key(pool[cyc]))) return;   // never show the same one twice
+      put(slot, pool[cyc], false); slot = slot === 5 ? 3 : slot + 1;
+    }, 2600);
+    setInterval(() => document.querySelectorAll("#rows time").forEach(el => el.textContent = ago(+el.dataset.t)), 1000);
+    return { feed };
+  })();
   tick(); setInterval(tick, 5000);
 
   // wick test
