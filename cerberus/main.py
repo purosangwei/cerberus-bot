@@ -197,8 +197,8 @@ def _health_server(port, bot=None):
             self.send_header("Content-Type", ctype)
             self.send_header("Cache-Control", cache)
             self.send_header("Content-Length", str(len(body)))
-            if self.path.startswith("/assets/"):
-                self.send_header("Access-Control-Allow-Origin", "*")   # public media, so a post can attach it
+            if self.path.startswith(("/assets/", "/api/stats", "/api/test", "/api/coins")):
+                self.send_header("Access-Control-Allow-Origin", "*")   # public data and media, readable from the preview site
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
