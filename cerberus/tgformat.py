@@ -35,7 +35,7 @@ def _dist(d):
 
 def alert(p, wallet):
     pnl = p.get("pnl") or 0
-    pnl_s = f"{'+' if pnl >= 0 else '−'}${abs(pnl):,.0f}"
+    pnl_s = ('+' if pnl >= 0 else '−') + (f"${abs(pnl):,.2f}" if abs(pnl) < 10 else f"${abs(pnl):,.0f}")
     line = {"warn": "watch · getting close", "danger": "brace · act or add margin",
             "critical": "shield · one move from liquidation", "safe": "all clear"}[p["level"]]
     return (f"{DOT[p['level']]} <b>{WORD[p['level']]}</b> · {_coin(p['coin'], p.get('venue'))} | {_e(p['side'])} {_e(p.get('lev') or '')}x | "
@@ -83,8 +83,8 @@ def status_caption(account, positions, wallet, max_lines=6):
     else:
         head = f"{DOT['safe']} <b>{_e(wallet)}</b>{tag} · all clear"
     iso = positions and all(p.get("margin_type") == "isolated" for p in positions)
-    margin = "isolated" if iso else f"margin {account['ratio_pct'] or 0:.0f}%"
-    lines = [head, f"{_money(account['value'])} · {margin} · {n} position{'s' if n != 1 else ''}"]
+    margin = "isolated" if iso else "" if venue == "Aster" else f"margin {account['ratio_pct'] or 0:.0f}%"
+    lines = [head, " · ".join(x for x in (_money(account['value']), margin, f"{n} position{'s' if n != 1 else ''}") if x)]
     if risky:
         lines.append("")
         for p in risky[:max_lines]:

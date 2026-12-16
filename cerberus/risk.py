@@ -23,6 +23,12 @@ def level_for_distance(dist_pct, warn, danger, critical):
     return "safe"
 
 
+def _money(v):
+    """$1,234 for real sums, $3.70 for small accounts where whole dollars round to nothing."""
+    v = v or 0
+    return f"${v:,.2f}" if abs(v) < 10 else f"${v:,.0f}"
+
+
 def level_for_ratio(ratio_pct, warn, danger, critical):
     if ratio_pct is None:
         return "safe"
@@ -103,7 +109,7 @@ def describe(pos):
     lev = f" {pos['lev']}x" if pos.get("lev") else ""
     iso = " isolated" if pos.get("margin_type") == "isolated" else ""
     out = (f"{ICON[pos['level']]} {pos['coin']} {pos['side']}{lev}{iso} · {d}\n"
-           f"mark {fmt_px(pos['mark'])} · liq {fmt_px(pos['liq'])} · PnL {pos['pnl']:+,.0f}")
+           f"mark {fmt_px(pos['mark'])} · liq {fmt_px(pos['liq'])} · PnL {'+' if (pos['pnl'] or 0) >= 0 else '−'}{_money(abs(pos['pnl'] or 0))}")
     extra = []
     if pos.get("eta"):
         extra.append(f"⏱ Liquidation in {fmt_eta(pos['eta']['eta_min'])} at this pace ({pos['eta']['speed']:.1f}% a minute)")
@@ -116,8 +122,8 @@ def describe(pos):
         if "cut" in f:
             from .edge import fix_text
             extra.append(fix_text(f))
-        else:
-            extra.append(f"🩹 Add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%")
+        elif f.get("cut_pct", 0) >= 0.5:   # nothing to suggest when you're right on the line
+            extra.append(f"🩹 Add ≈{_money(f['add_usd'])} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%")
     if extra:
         out += "\n\n" + "\n".join(extra)
     return out

@@ -318,6 +318,11 @@ class Bot:
         _BNK = BN.Keys(self.store)
         global _ASK
         _ASK = AST.Keys(self.store)
+        for r in self.store.db.execute("select rowid, address from watches where address like 'as:%' and label='Aster'").fetchall():
+            k = _ASK.get(r["address"])
+            if k:
+                self.store.db.execute("update watches set label=? where rowid=?", (f"{k[0][:6]}…{k[0][-4:]}", r["rowid"]))
+        self.store.db.commit()
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
         self.post_queue, self.post_lock = [], threading.Lock()
         self.username = ""
@@ -958,7 +963,7 @@ class Bot:
         except Exception:
             traceback.print_exc()
             return self.send(chat, "Couldn't reach Aster just now. Try again in a minute.", BACK_KB)
-        self.watch(chat, i, "Aster")
+        self.watch(chat, i, f"{user[:6]}…{user[-4:]}")
 
     def on_button(self, cq):
         chat = (cq.get("message") or {}).get("chat", {}).get("id")

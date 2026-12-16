@@ -98,7 +98,7 @@ def alert_card(p, wallet, when):
     # meter: 0% (liquidation) on the left to 20%+ on the right
     fill = max(2.0, min(100.0, dist / 20 * 100))
     pnl = p.get("pnl") or 0
-    pnl_s = f"{'+' if pnl >= 0 else '−'}${abs(pnl):,.0f}"
+    pnl_s = ('+' if pnl >= 0 else '−') + (f"${abs(pnl):,.2f}" if abs(pnl) < 10 else f"${abs(pnl):,.0f}")
     line = {"warn": "Watch. Liquidation distance narrowing.",
             "danger": "Brace. Reduce size or add margin.",
             "critical": "Shield. One normal move from liquidation.",
@@ -156,7 +156,10 @@ def _fix_line(p):
     if "cut" in f:
         from .edge import fix_text
         return fix_text(f).replace("🩹 ", "")
-    return f"Fix: add ≈${f['add_usd']:,.0f} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
+    if f.get("cut_pct", 0) < 0.5:
+        return ""
+    from .risk import _money
+    return f"Fix: add ≈{_money(f['add_usd'])} margin or cut ≈{f['cut_pct']:.0f}% → back to {f['target']:g}%"
 
 
 def status_card(account, positions, wallet, when):
