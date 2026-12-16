@@ -1,4 +1,4 @@
-"""$AEGIS: liquidation guard for Hyperliquid and Binance Futures, in Telegram.
+"""$AEGIS: liquidation guard for Hyperliquid, Binance Futures and Aster, in Telegram.
 
   python -m cerberus.main status <address>   # print a position report, no Telegram needed
   python -m cerberus.main bot                # run the Telegram bot + monitor (needs TELEGRAM_BOT_TOKEN)
@@ -84,7 +84,7 @@ _SPOT = {}
 
 HELP = """🛡  <b>A E G I S</b>
 <i>Perps risk layer.</i>
-Hyperliquid &amp; Binance Futures
+Hyperliquid · Binance Futures · Aster
 
 <blockquote>🔵  <b>WATCH</b>   ·  {0:g}% from liquidation
 🟠  <b>BRACE</b>     ·  {1:g}%
@@ -93,6 +93,7 @@ Hyperliquid &amp; Binance Futures
 <b>▸ Start</b>
 Hyperliquid  /watch <code>0xYourAddress name</code>
 Binance  /binance  <i>(read-only API key)</i>
+Aster  /aster  <i>(read-only API wallet)</i>
 <i>Read-only monitoring. Alerts are free.</i>
 
 <b>▸ Holders are shielded</b>
@@ -106,7 +107,8 @@ Hold {3:g}% of $AEGIS for automated de-risking. At 🔴 Shield, Aegis places a r
 /test ETH long 20x  stress test
 /unwatch name    stop monitoring
 /autosave        holders: de-risking
-/binance forget  delete your Binance key</pre>
+/binance forget  delete your Binance key
+/aster forget    unlink Aster</pre>
 
 <b>▸ Links</b>
 <a href="https://underaegis.xyz">Website</a>  ·  <a href="https://x.com/AegisPerps">X</a>  ·  <a href="https://t.me/AegisHQ">HQ</a>  ·  <a href="https://t.me/AegisLiquidations">Live liqs</a>
@@ -114,9 +116,9 @@ Hold {3:g}% of $AEGIS for automated de-risking. At 🔴 Shield, Aegis places a r
 <code>polls every 20s · risk tooling, not insurance</code>"""
 
 
-DESCRIPTION = ("🛡 Aegis is a perps risk layer.\n\nLiquidation monitoring for Hyperliquid and Binance Futures.\n\n"
+DESCRIPTION = ("🛡 Aegis is a perps risk layer.\n\nLiquidation monitoring for Hyperliquid, Binance Futures and Aster.\n\n"
                "Hyperliquid: /watch your wallet address. No keys.\n"
-               "Binance: /binance with a read-only API key.\n\n"
+               "Binance: /binance, read-only API key.\nAster: /aster, read-only API wallet.\n\n"
                "🔵 Watch at 15% from liquidation\n🟠 Brace at 8%\n🔴 Shield at 4%\n\n"
                "Alerts are free. Holders (0.1% of $AEGIS) are shielded: at Shield, Aegis places a reduce-only order sized to restore a safe margin buffer.\n\n"
                "🌐 underaegis.xyz\n𝕏 @AegisPerps\n💬 @AegisHQ\n⚡️ @AegisLiquidations")
@@ -135,12 +137,12 @@ MAIN_KB = {"inline_keyboard": [
     [_b("📊  Status", "status", "primary"), _b("👛  Wallets", "wallets")],
     [_b("⚙️  Levels", "levels"), _b("❔  Help", "help")]]}
 BACK_KB = {"inline_keyboard": [[_b("◂  Menu", "menu")]]}
-GUARD_KB = {"inline_keyboard": [[_b("🟨  Binance", "binance")], [_b("◂  Menu", "menu")]]}
+GUARD_KB = {"inline_keyboard": [[_b("🟨  Binance", "binance"), _b("✴️  Aster", "aster")], [_b("◂  Menu", "menu")]]}
 ALERT_KB = {"inline_keyboard": [[_b("📊  Status", "status", "primary"), _b("🔕  Mute 1h", "mute")], [_b("◂  Menu", "menu")]]}
 PRESETS = [("Early", (20, 10, 5), "success"), ("Default", (15, 8, 4), "primary"), ("Late", (10, 5, 2.5), "danger")]
 
 WELCOME = ("🛡  <b>A E G I S</b>\n<i>Perps risk layer.</i>\n\n"
-           "Liquidation monitoring for Hyperliquid and Binance Futures. Alerts are free.\n"
+           "Liquidation monitoring for Hyperliquid, Binance Futures and Aster. Alerts are free.\n"
            "🔴 <b>Holders are shielded</b> through automated de-risking: as liquidation nears, Aegis places a reduce-only order sized to restore a safe margin buffer.\n\n"
            "Select an option to begin.")
 MENU = "🛡  <b>A E G I S</b>  ·  <i>menu</i>"
@@ -424,7 +426,7 @@ class Bot:
             with self.lock:
                 self.store.put(f"await:{chat}", "watch")
             return self.send_photo(chat, self.panel("guard", cards.guard_panel),
-                                   "👛  Paste your Hyperliquid address below\n<code>0xYourAddress name</code>\n\nOn Binance Futures? Tap Binance.", GUARD_KB)
+                                   "👛  Paste your Hyperliquid address below\n<code>0xYourAddress name</code>\n\nOn Binance Futures or Aster? Tap below.", GUARD_KB)
         if which == "help":
             return self.send(chat, HELP.format(*self.levels_of(chat), HOLD.HOLD_PCT), BACK_KB, html=True)
         if which in ("levels", "how"):  # "how" = the old Heads button, still on older menus in chats
@@ -612,7 +614,11 @@ class Bot:
                 if not args:
                     return self.send(chat, "Which one? /unwatch <address or name>")
                 n = self.store.remove_watch(chat, args[0])
-                _BNK.prune(chat, {w["address"] for w in self.store.watches(chat)})   # unwatched Binance -> key deleted
+                left = {w["address"] for w in self.store.watches(chat)}
+                _BNK.prune(chat, left)   # unwatched Binance -> key deleted
+                for i in _ASK.for_chat(chat):   # unwatched Aster -> Aegis forgets its API wallet
+                    if i not in left and _ASK.get(i):
+                        _ASK.forget(i)
                 return self.send(chat, "Stopped watching it." if n else "I wasn't watching that.")
             if cmd == "/status":
                 ws = self.store.watches(chat)
@@ -713,7 +719,7 @@ class Bot:
 
         # HQ intro: "coming soon" becomes the address
         intro = ("🛡 <b>Aegis</b>\n<i>Hold the line.</i>\n\n"
-                 "Aegis is a perps risk layer. It monitors Hyperliquid and Binance Futures positions and alerts at "
+                 "Aegis is a perps risk layer. It monitors Hyperliquid, Binance Futures and Aster positions and alerts at "
                  "🔵 15%, 🟠 8% and 🔴 4% from liquidation, each with the smallest fix that restores headroom.\n\n"
                  f"<b>Alerts are free. Holders are shielded</b> through automated de-risking: hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield, Aegis "
                  "places a reduce-only order sized to restore a safe margin buffer. Reduce-only, no withdrawal permissions.\n\n"
@@ -729,7 +735,7 @@ class Bot:
         # HQ launch post, pinned with a notification. A second /setca (a typo fixed) edits it instead of posting again.
         post = (f"🛡 <b>$AEGIS is live on BSC</b>\n<i>Perps risk layer.</i>\n\n{code}\n\n"
                 "<b>Alerts are free. Holders are shielded.</b>\n"
-                "Aegis monitors Hyperliquid and Binance Futures positions and alerts at 🔵 15%, 🟠 8% and 🔴 4% from liquidation. "
+                "Aegis monitors Hyperliquid, Binance Futures and Aster positions and alerts at 🔵 15%, 🟠 8% and 🔴 4% from liquidation. "
                 f"Holders of {HOLD.HOLD_PCT:g}% of $AEGIS get automated de-risking: at 🔴 Shield, Aegis "
                 "places a reduce-only order sized to restore a safe margin buffer. Reduce-only, no withdrawal permissions.")
         kb = {"inline_keyboard": [row, [{"text": "🛡 Monitor a wallet", "url": "https://t.me/AegisLiqBot?start=hq"}]]}
@@ -754,7 +760,7 @@ class Bot:
 
         # Breach pinned welcome: add the address and a Buy row
         uw = ("The Breach.\nLive feed of large Hyperliquid liquidations.\n"
-              "Monitor your own positions with @AegisLiqBot: alerts at 15%, 8% and 4% from liquidation, Hyperliquid and Binance Futures.\n\n"
+              "Monitor your own positions with @AegisLiqBot: alerts at 15%, 8% and 4% from liquidation, Hyperliquid, Binance Futures and Aster.\n\n"
               f"<b>Alerts are free. Holders are shielded</b> through automated de-risking: hold {HOLD.HOLD_PCT:g}% of $AEGIS and at 🔴 Shield, Aegis "
               "places a reduce-only order sized to restore a safe margin buffer.\n\n"
               f"<b>$AEGIS</b> on BSC\n{code}")
@@ -932,7 +938,9 @@ class Bot:
                     self.store.put(f"await:{chat}", "")
                     return self.send(chat, "You can guard up to 10 wallets. Remove one first.", BACK_KB)
             i = _ASK.link(chat, user)
+            print("aster linked", i, flush=True)
         except AST.AsterError as e:
+            print("aster link refused:", str(e)[:90], flush=True)
             return self.send(chat, f"⚠️ {e}", BACK_KB)
         except Exception:
             traceback.print_exc()
@@ -1012,6 +1020,7 @@ class Bot:
                 {"command": "levels", "description": "Alert levels: presets, or /levels 15 8 4"},
                 {"command": "test", "description": "Wick test a trade: /test ETH long 20x"},
                 {"command": "binance", "description": "Guard Binance Futures with a read-only key"},
+                {"command": "aster", "description": "Guard Aster perps with a read-only API wallet"},
                 {"command": "ca", "description": "$AEGIS contract address"},
                 {"command": "unwatch", "description": "Stop guarding a wallet"},
                 {"command": "help", "description": "How Aegis works"}]}, timeout=15)

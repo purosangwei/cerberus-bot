@@ -26,7 +26,7 @@ from . import autosave as AS
 FAPI = os.environ.get("ASTER_FAPI", "https://fapi.asterdex.com")
 CHAIN = os.environ.get("ASTER_CHAIN", "Mainnet")
 CHAIN_ID = 1666
-ENABLED = os.environ.get("CERB_ASTER", "owner").lower()      # off | owner | on
+ENABLED = os.environ.get("CERB_ASTER", "on").lower()      # off | owner | on
 PREFIX = "as:"
 ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
 SOL = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
