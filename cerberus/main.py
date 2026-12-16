@@ -513,29 +513,57 @@ class Bot:
         self.send_status(chat, w)
 
     def send_status(self, chat, w):
-        name = short(w["address"], w["label"])
-        try:
-            state = fetch_state(w["address"])
-        except AST.AsterError as e:
-            if "recognise" in str(e) or "isn't linked" in str(e):   # Aster dropped the API wallet: say so, offer removal
-                return self.send(chat, f"⚠️ {name}: Aster no longer recognises Aegis on this account, so I can't see it. "
-                                       "Remove it, or send /aster to link it again.",
-                                 {"inline_keyboard": [[_b("🗑  Remove", "rm:" + w["address"][:60], "danger")], [_b("◂  Menu", "menu")]]})
-            return self.send(chat, name + ": couldn't reach Aster just now.")
-        except Exception:
-            return self.send(chat, name + (": couldn't reach Binance just now." if BN.is_binance(w["address"]) else ": couldn't reach Aster just now." if AST.is_aster(w["address"]) else ": couldn't reach Hyperliquid just now."))
-        a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
-        if not a["positions"]:
-            return self.send(chat, status_text(state, w, w["address"]), ALERT_KB)
-        enrich(a, w, MKT)
-        cap = tgformat.status_caption(a["account"], a["positions"], name)
-        extra = [x for x in [market_line(a["account"])] + [edge.fix_text(p["fix"]) if p.get("fix") and "cut" in p["fix"] else ""
-                                                          for p in a["positions"][:1]] if x]
-        if extra:
-            cap += "\n\n" + "\n".join(tgformat._e(x) for x in extra)
-        self.send_card(chat, cards.status_card(a["account"], a["positions"], name, uk_time()),
-                       cap, ALERT_KB,
-                       cards.status_tag(a["account"], a["positions"]), html=True)
+        return self.status_all(chat, [w])
+
+    @staticmethod
+    def venue_of(addr):
+        return "Aster" if AST.is_aster(addr) else "Binance" if BN.is_binance(addr) else "Hyperliquid"
+
+    def status_all(self, chat, ws):
+        """One answer for all wallets: a card for each wallet with open positions, and every other wallet folded into
+        one short list on the last message. A dead Aster link (Aegis's API wallet no longer authorised) is removed."""
+        cards_out, quiet = [], []
+        for w in ws[:10]:
+            name, addr = short(w["address"], w["label"]), w["address"]
+            try:
+                state = fetch_state(addr)
+            except AST.AsterError as e:
+                if "recognise" in str(e) or "isn't linked" in str(e):
+                    with self.lock:
+                        self.store.remove_watch(chat, addr)
+                    if _ASK.get(addr) is not None or _ASK.agent_of(addr):
+                        _ASK.forget(addr)
+                    print("aster link dropped, unwatched", addr, flush=True)
+                    quiet.append(f"🗑 {name} · Aster no longer recognises it, so I've removed it")
+                else:
+                    quiet.append(f"⚪ {name} · {self.venue_of(addr)} · couldn't reach it just now")
+                continue
+            except Exception:
+                quiet.append(f"⚪ {name} · {self.venue_of(addr)} · couldn't reach it just now")
+                continue
+            a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
+            if not a["positions"]:
+                quiet.append(f"⚪ {name} · {self.venue_of(addr)} · no positions · {tgformat._money(a['account']['value'])}")
+                continue
+            enrich(a, w, MKT)
+            cap = tgformat.status_caption(a["account"], a["positions"], name)
+            extra = [x for x in [market_line(a["account"])] + [edge.fix_text(p["fix"]) if p.get("fix") and "cut" in p["fix"] else ""
+                                                              for p in a["positions"][:1]] if x]
+            if extra:
+                cap += "\n\n" + "\n".join(tgformat._e(x) for x in extra)
+            cards_out.append((a, name, cap))
+        tail = ("\n\n" + "\n".join(html.escape(q, quote=False) for q in quiet)) if quiet else ""
+        if not cards_out:
+            n = len([q for q in quiet if q.startswith("⚪")])
+            head = "No open positions." if n else ""
+            if not quiet:
+                return self.send(chat, "Not watching anything yet. /watch 0xYourAddress", BACK_KB)
+            return self.send(chat, (head + tail).strip(), ALERT_KB, html=True)
+        for k, (a, name, cap) in enumerate(cards_out):
+            last = k == len(cards_out) - 1
+            self.send_card(chat, cards.status_card(a["account"], a["positions"], name, uk_time()),
+                           cap + (tail if last else ""), ALERT_KB if last else None,
+                           cards.status_tag(a["account"], a["positions"]), html=True)
 
     def wick_test(self, chat, args):
         """/test ETH long 20x — would this trade have survived the last 30 days of wicks?"""
@@ -641,9 +669,7 @@ class Bot:
                     ws = [w for w in ws if w["address"] == k or w["label"].lower() == k]
                 if not ws:
                     return self.send(chat, "Not watching that. /watch 0xYourAddress")
-                for w in ws[:5]:
-                    self.send_status(chat, w)
-                return
+                return self.status_all(chat, ws)
             if cmd == "/levels":
                 try:
                     a, b, c = (float(x) for x in args[:3])
@@ -1116,7 +1142,7 @@ class Bot:
                     # answer the tap now, then fetch and draw the cards off the update loop: a card takes a few
                     # seconds, and until the tap is answered the button just spins and every other update waits
                     self.answer(cq, "Checking your positions…")
-                    threading.Thread(target=lambda: [self.send_status(chat, w) for w in ws[:5]], daemon=True).start()
+                    threading.Thread(target=lambda: self.status_all(chat, ws), daemon=True).start()
                     return
             elif data.startswith("rm:"):
                 with self.lock:
