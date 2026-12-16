@@ -953,18 +953,19 @@ class Bot:
                 self.aster_cmd(chat, [])
             elif data.startswith("as:"):
                 self.autosave_cmd(chat, [data[3:]], bool(C.OWNER_CHAT_ID) and str(chat) == str(C.OWNER_CHAT_ID))
-            elif data == "status":
+            elif data == "status" or data.startswith("st:"):
                 with self.lock:
                     ws = self.store.watches(chat)
+                if data.startswith("st:"):
+                    ws = [w for w in ws if w["address"] == data[3:]]
                 if not ws:
                     self.screen(chat, "guard")
-                for w in ws[:5]:
-                    self.send_status(chat, w)
-            elif data.startswith("st:"):
-                with self.lock:
-                    ws = [w for w in self.store.watches(chat) if w["address"] == data[3:]]
-                for w in ws:
-                    self.send_status(chat, w)
+                else:
+                    # answer the tap now, then fetch and draw the cards off the update loop: a card takes a few
+                    # seconds, and until the tap is answered the button just spins and every other update waits
+                    self.answer(cq, "Checking your positions…")
+                    threading.Thread(target=lambda: [self.send_status(chat, w) for w in ws[:5]], daemon=True).start()
+                    return
             elif data.startswith("rm:"):
                 with self.lock:
                     self.store.remove_watch(chat, data[3:])
@@ -992,6 +993,9 @@ class Bot:
                 with self.lock:
                     self.store.put(f"mute:{chat}", time.time() + 3600)
                 note = "Muted for 1 hour. Shield alerts still come through."
+        self.answer(cq, note)
+
+    def answer(self, cq, note=""):
         try:
             _S.post(self.api + "/answerCallbackQuery", json={"callback_query_id": cq["id"], "text": note}, timeout=10)
         except Exception:
