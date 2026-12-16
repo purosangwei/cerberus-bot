@@ -46,6 +46,7 @@ MKT = edge.Market(info)
 
 _BNK = None   # Binance key store, set up with the bot
 _ASK = None   # Aster key store
+_ATR = None   # Aster auto-save wallets
 
 
 def keyed(address):
@@ -318,6 +319,8 @@ class Bot:
         _BNK = BN.Keys(self.store)
         global _ASK
         _ASK = AST.Keys(self.store)
+        global _ATR
+        _ATR = AST.Traders(self.store)
         for r in self.store.db.execute("select rowid, address from watches where address like 'as:%' and label='Aster'").fetchall():
             k = _ASK.get(r["address"])
             if k:
@@ -678,7 +681,7 @@ class Bot:
         if C.OWNER_CHAT_ID and str(rule["chat_id"]) == str(C.OWNER_CHAT_ID):
             return True
         ca = self.ca()
-        if ca and HOLD.is_holder(addr, ca):
+        if ca and HOLD.is_holder(self.hold_addr(addr), ca):
             return True
         key = f"holdnote:{addr.lower()}"
         if time.time() - float(self.store.get(key) or 0) > 86400:
@@ -687,6 +690,14 @@ class Bot:
             self.send(rule["chat_id"], f"🔴 Shield hit; de-risking skipped: <code>{_html.escape(short(addr))}</code> no longer holds "
                                        f"{HOLD.HOLD_PCT:g}% of $AEGIS. Your alerts keep coming.", html=True)
         return False
+
+    @staticmethod
+    def hold_addr(addr):
+        """The BSC wallet whose $AEGIS counts for this guarded account: the address itself, or an Aster login."""
+        if AST.is_aster(addr):
+            k = _ASK.get(addr)
+            return k[0] if k and AST.ADDR.match(k[0]) else ""
+        return addr
 
     @staticmethod
     def ca_links(ca):
@@ -800,16 +811,18 @@ class Bot:
             return self.send(chat, "Guard a wallet first: /watch 0xYourAddress", BACK_KB)
         key = (args[1] if sub in ("on", "off", "max", "link", "forget") and len(args) > 1 else
                (args[0] if sub not in ("on", "off", "max", "link", "forget") and args else "")).lower()
-        hl = [w for w in ws if not keyed(w["address"])]                  # auto-save acts on Hyperliquid only
+        hl = [w for w in ws if not BN.is_binance(w["address"])]          # auto-save acts on Hyperliquid and Aster
         pick = [w for w in ws if key and (w["address"] == key or w["label"].lower() == key)] or ([] if key else hl if len(hl) == 1 else [])
         if len(pick) != 1:
             if not hl:
-                return self.send(chat, "Auto-save works on Hyperliquid wallets only. Guard one with /watch 0xYourAddress", BACK_KB)
+                return self.send(chat, "Auto-save works on Hyperliquid and Aster. Guard one with /watch 0xYourAddress or /aster", BACK_KB)
             kb = [[_b(f"🛡  {short(w['address'], w['label'])}", f"as:{w['label'] or w['address']}"[:64])] for w in hl[:8]]
             return self.send(chat, "🛡 <b>Auto-save</b> · which wallet?", {"inline_keyboard": kb + [[_b("◂  Menu", "menu")]]}, html=True)
         w = pick[0]
-        if keyed(w["address"]):
-            return self.send(chat, "Auto-save works on Hyperliquid wallets only. Binance and Aster keys here are read-only, on purpose.", BACK_KB)
+        if BN.is_binance(w["address"]):
+            return self.send(chat, "Auto-save works on Hyperliquid and Aster. Binance stays alerts-only, on purpose.", BACK_KB)
+        if AST.is_aster(w["address"]):
+            return self.aster_autosave(chat, w, sub, args, owner)
         addr, name = w["address"], short(w["address"], w["label"])
         if AS.ENABLED == "holders" and not owner and sub not in ("off", "forget"):
             ca = self.ca()
@@ -854,6 +867,86 @@ class Bot:
                                "<blockquote>You approve a Aegis API wallet from your own wallet. API wallets can only "
                                "trade, never withdraw, and Aegis only ever sends reduce-only orders.</blockquote>\n"
                                "The link works for 30 minutes.", kb, html=True)
+
+    def aster_autosave(self, chat, w, sub, args, owner):
+        i, name = w["address"], short(w["address"], w["label"])
+        if AST.SAVE == "off" or (AST.SAVE == "owner" and not owner):
+            return self.send(chat, "🛡 <b>Auto-save on Aster is coming soon.</b>\nYour Aster alerts are live now. On Hyperliquid, "
+                                   "holders already get auto-save.", BACK_KB, html=True)
+        login = _ASK.get(i)
+        if not login:
+            return self.send(chat, "Link this Aster account again first: /aster", BACK_KB)
+        if sub == "forget":
+            agent = _ATR.forget(i)
+            self.saver.set(i, on_=0)
+            return self.send(chat, "Done. Aegis deleted its auto-save wallet for this Aster account." +
+                             (f"\nAlso delete it on Aster (API Management › Pro API):\n<code>{agent}</code>" if agent else ""),
+                             BACK_KB, html=True)
+        if AS.ENABLED == "holders" and not owner and sub != "off":
+            ca = self.ca()
+            hold = self.hold_addr(i)
+            if not hold:
+                return self.send(chat, "🛡 <b>Auto-save is for $AEGIS holders</b>, checked on the wallet you log in to Aster "
+                                       "with. Solana logins can't hold $AEGIS on BSC, so link an EVM (0x) Aster login for auto-save.",
+                                 BACK_KB, html=True)
+            if not ca or not HOLD.is_holder(hold, ca):
+                held = HOLD.held_pct(hold, ca) if ca else None
+                have = "" if held is None else f"\nThis wallet holds {held:.3f}% right now."
+                return self.send(chat, f"🛡 <b>Auto-save is for $AEGIS holders.</b>\nHold at least {HOLD.HOLD_PCT:g}% of the "
+                                       f"supply in <code>{_html.escape(short(hold))}</code> on BSC (your Aster login), then send "
+                                       f"/autosave again.{have}\n\nAlerts stay free either way.",
+                                 {"inline_keyboard": ([self.ca_row(ca)] if ca else []) + [[_b("◂  Menu", "menu")]]}, html=True)
+        rule, linked = self.saver.rule(i), bool(_ATR.key(i))
+        if sub == "max" and args[1:]:
+            try:
+                v = float(args[-1].rstrip("%"))
+                assert 5 <= v <= 100
+            except Exception:
+                return self.send(chat, "Use /autosave max 50 (between 5 and 100).")
+            self.saver.set(i, max_pct=v)
+            return self.send(chat, f"Auto-save will close at most {v:g}% of a position at a time.")
+        if sub in ("on", "off") and linked:
+            self.saver.set(i, on_=1 if sub == "on" else 0)
+            return self.send(chat, f"Auto-save {'on' if sub == 'on' else 'off'} for {name} on Aster.")
+        if linked and rule:
+            on = rule["on_"]
+            return self.send(chat, f"🛡 <b>Auto-save · {_html.escape(name)} · Aster</b>\n"
+                                   f"{'🟢 On' if on else '⚪ Off'} · closes up to {rule['max_pct']:g}% at 🔴 Shield · "
+                                   f"max {rule['per_day']} a day\n\n"
+                                   f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave forget", BACK_KB, html=True)
+        agent = _ATR.pending(i, chat)
+        return self.send(chat, f"🛡 <b>Auto-save for {_html.escape(name)} on Aster</b>\n\n"
+                               "When a position hits 🔴 Shield, Aegis closes just enough of it to pull you back.\n\n"
+                               "1. Aster › API Management › <b>Pro API</b> › <b>Authorise New API Wallet</b>\n"
+                               "2. Name it Aegis Save and paste this address:\n"
+                               f"<code>{agent}</code>\n"
+                               "3. Tick <b>Read</b> and <b>Perps trading</b>. Leave Spot and Withdrawal off. Days: MAX.\n"
+                               "4. Authorise, then tap Check.\n\n"
+                               "<blockquote>This is a separate wallet from your alerts one. Aegis refuses it if it can withdraw "
+                               "or trade spot, and only ever sends reduce-only orders that shrink a position you already have.</blockquote>",
+                         {"inline_keyboard": [[_b("✅  Check", "ac:" + i, "success")], [_b("◂  Menu", "menu")]]}, html=True)
+
+    def aster_autosave_check(self, chat, i):
+        login = _ASK.get(i)
+        try:
+            if not login:
+                raise AST.AsterError("Link this Aster account again first: /aster")
+            _ATR.approve(i, login[0])
+        except AST.AsterError as e:
+            print("aster autosave refused:", str(e)[:90], flush=True)
+            return self.send(chat, f"⚠️ {e}", {"inline_keyboard": [[_b("✅  Check again", "ac:" + i, "success")], [_b("◂  Menu", "menu")]]})
+        except Exception:
+            traceback.print_exc()
+            return self.send(chat, "Couldn't reach Aster just now. Tap Check again in a minute.",
+                             {"inline_keyboard": [[_b("✅  Check again", "ac:" + i, "success")]]})
+        self.saver.db.execute("insert into autosave (address, chat_id, on_) values (?,?,1) "
+                              "on conflict(address) do update set on_=1, chat_id=excluded.chat_id", (i, str(chat)))
+        self.saver.db.commit()
+        print("aster autosave on", i, flush=True)
+        rule = self.saver.rule(i)
+        return self.send(chat, f"🛡 <b>Auto-save is on for Aster.</b>\nAt 🔴 Shield, Aegis closes up to {rule['max_pct']:g}% of the "
+                               f"position to pull you back. Max {rule['per_day']} a day.\n\n/autosave max 50 · /autosave off",
+                         BACK_KB, html=True)
 
     # ---------------------------------------------------------------- Binance futures (read-only keys)
     def binance_cmd(self, chat, args):
@@ -983,6 +1076,9 @@ class Bot:
                 self.binance_cmd(chat, [])
             elif data == "aster":
                 self.aster_cmd(chat, [])
+            elif data.startswith("ac:"):
+                self.answer(cq, "Checking with Aster…")
+                return self.aster_autosave_check(chat, data[3:])
             elif data.startswith("as:"):
                 self.autosave_cmd(chat, [data[3:]], bool(C.OWNER_CHAT_ID) and str(chat) == str(C.OWNER_CHAT_ID))
             elif data == "status" or data.startswith("st:"):
@@ -1179,8 +1275,11 @@ class Bot:
                             try:
                                 if not self.holder_ok(addr):
                                     continue
-                                with self.lock:
-                                    saved = self.saver.maybe_save(addr, pos)
+                                if AST.is_aster(addr):
+                                    saved = AST.maybe_save(self.saver, _ATR, _ASK, addr, pos)
+                                else:
+                                    with self.lock:
+                                        saved = self.saver.maybe_save(addr, pos)
                                 if saved:
                                     self.send(saved[0], saved[1], html=True)
                             except Exception:

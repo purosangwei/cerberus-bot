@@ -14,6 +14,8 @@ Each linked account is watched under the address "as:<id>".
 Signing follows Aster's own demo (asterdex/api-docs, demo/aster-code.py): the query string, joined as written,
 is signed as EIP-712 typed data {msg: <query>} in domain AsterSignTransaction v1, chainId 1666.
 """
+import json
+import math
 import os
 import re
 import secrets
@@ -22,11 +24,13 @@ import time
 import requests
 
 from . import autosave as AS
+from . import config as C
 
 FAPI = os.environ.get("ASTER_FAPI", "https://fapi.asterdex.com")
 CHAIN = os.environ.get("ASTER_CHAIN", "Mainnet")
 CHAIN_ID = 1666
 ENABLED = os.environ.get("CERB_ASTER", "on").lower()      # off | owner | on
+SAVE = os.environ.get("CERB_ASTER_SAVE", "owner").lower()  # off | owner | on: auto-save on Aster
 PREFIX = "as:"
 ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
 SOL = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
@@ -37,6 +41,8 @@ def is_login(user):
     return bool(ADDR.match(user or "") or SOL.match(user or ""))
 
 SCHEMA = """
+create table if not exists aster_traders (id text primary key, chat_id text, agent text, enc_key text,
+                                          approved integer, created real);
 create table if not exists aster_agents (id text primary key, chat_id text, user text, agent text, enc_key text,
                                          linked integer, created real);
 """
@@ -102,6 +108,10 @@ def _friendly(d, status):
 
 def _get(path, user=None, agent_key=None, params=None):
     """GET a public endpoint, or a signed one when user and agent_key are given."""
+    return _req("GET", path, user, agent_key, params)
+
+
+def _req(method, path, user=None, agent_key=None, params=None):
     params = dict(params or {})
     url = FAPI + path
     if agent_key:
@@ -115,7 +125,8 @@ def _get(path, user=None, agent_key=None, params=None):
     if q:
         url += "?" + q
     try:
-        r = requests.get(url, timeout=15, headers={"User-Agent": "AegisLiqBot/1.0"})
+        r = requests.request(method, url, timeout=15, headers={"User-Agent": "AegisLiqBot/1.0",
+                                                                "Content-Type": "application/x-www-form-urlencoded"})
     except requests.RequestException:
         raise AsterError("Couldn't reach Aster just now. Try again in a minute.") from None
     try:
@@ -282,3 +293,195 @@ class Keys:
         if not k:
             raise AsterError("This Aster account isn't linked. Send /aster to link it again.")
         return fetch(*k)
+
+
+# ---------------------------------------------------------------- auto-save (holders, opt-in)
+# A second API wallet, separate from the read-only one: the user authorises it with Perps trading and nothing else.
+# Aegis checks those rights before using it and refuses one that can withdraw or trade spot. The only orders sent
+# are reduce-only market closes of a position that already exists, plus putting freed margin back into the same
+# isolated position. Nothing here can open or grow a position, and nothing can move money out.
+_steps = {}
+
+
+def step_size(symbol):
+    if not _steps or time.time() - _steps.get("_t", 0) > 6 * 3600:
+        d = _get("/fapi/v3/exchangeInfo")
+        for x in d.get("symbols", []):
+            f = {g["filterType"]: g for g in x.get("filters", [])}
+            lot = f.get("MARKET_LOT_SIZE") or f.get("LOT_SIZE") or {}
+            _steps[x["symbol"]] = (float(lot.get("stepSize") or 0), float(lot.get("minQty") or 0),
+                                   float((f.get("MIN_NOTIONAL") or {}).get("notional") or 0))
+        _steps["_t"] = time.time()
+    return _steps.get(symbol)
+
+
+def floor_step(q, step):
+    if step <= 0:
+        return q
+    n = int(q / step + 1e-9)
+    dec = max(0, -int(f"{step:e}".split("e")[1]))
+    return round(n * step, dec)
+
+
+def check_trader(user, key):
+    """Raise AsterError unless this API wallet can trade perps and can't withdraw or trade spot."""
+    from eth_account import Account
+    me = Account.from_key(key).address.lower()
+    d = _get("/fapi/v3/agent", user, key)
+    agents = d if isinstance(d, list) else (d.get("data") or d.get("agents") or []) if isinstance(d, dict) else []
+    mine = [a for a in agents if str(a.get("agentAddress", "")).lower() == me]
+    if not mine:
+        raise AsterError("I can't see the Aegis auto-save wallet on your account yet. Authorise the address above on "
+                         "Aster (API Management › Pro API) with Read and Perps trading, then tap Check.")
+    a = mine[0]
+    if _flag(a, "canWithdraw") or _flag(a, "canSpotTrade"):
+        raise AsterError("That wallet is allowed withdrawals or spot trading. Aegis only accepts Read and Perps trading. "
+                         "Delete it on Aster and authorise the same address again without those boxes.")
+    if not _flag(a, "canPerpTrade"):
+        raise AsterError("That wallet can't trade perps, so Aegis couldn't de-risk with it. Authorise it again with "
+                         "Perps trading ticked.")
+    return a
+
+
+def _open_row(user, key, coin, side):
+    from . import binance as BN
+    for p in _risk(user, key):
+        amt = float(p.get("positionAmt") or 0)
+        if amt and BN._coin(p.get("symbol", "")) == coin and (amt > 0) == (side == "long"):
+            return p
+    return None
+
+
+def reduce(user, key, coin, side, pct, cap_pct=100):
+    """Close pct% of an open position with a reduce-only market order, never more than cap_pct%.
+    Returns (ok, qty, row, response)."""
+    row = _open_row(user, key, coin, side)
+    if not row:
+        return False, 0, None, {"error": "position already closed"}
+    sym, amt = row["symbol"], abs(float(row["positionAmt"]))
+    step, min_q, min_n = step_size(sym) or (0, 0, 0)
+    qty = floor_step(amt * pct / 100, step)
+    mark = float(row.get("markPrice") or 0)
+    if qty < min_q or (mark and qty * mark < min_n):   # below Aster's minimum order: the smallest order that's allowed
+        need = max(min_q, (min_n / mark) if mark else 0)
+        qty = floor_step(need, step)
+        if qty < need:
+            qty = floor_step(qty + step, step)
+    qty = min(qty, amt)
+    if qty <= 0 or qty > amt * cap_pct / 100 + 1e-12:
+        return False, 0, row, {"error": f"the smallest order Aster allows is more than your {cap_pct:g}% limit"}
+    params = {"symbol": sym, "side": "SELL" if side == "long" else "BUY", "type": "MARKET",
+              "quantity": f"{qty:f}".rstrip("0").rstrip("."), "newOrderRespType": "RESULT"}
+    ps = row.get("positionSide", "BOTH")
+    if ps in ("LONG", "SHORT"):
+        params["positionSide"] = ps          # hedge mode: closing this side can only reduce it
+    else:
+        params["reduceOnly"] = "true"
+    try:
+        res = _req("POST", "/fapi/v3/order", user, key, params)
+        return True, qty, row, res
+    except AsterError as e:
+        return False, qty, row, {"error": str(e)}
+
+
+def add_margin(user, key, row, amount):
+    params = {"symbol": row["symbol"], "amount": f"{amount:.2f}", "type": 1}
+    if row.get("positionSide") in ("LONG", "SHORT"):
+        params["positionSide"] = row["positionSide"]
+    return _req("POST", "/fapi/v3/positionMargin", user, key, params)
+
+
+class Traders:
+    def __init__(self, store):
+        self.db = store.db
+        self.db.executescript(SCHEMA)
+
+    def get(self, i):
+        r = self.db.execute("select * from aster_traders where id=?", (i,)).fetchone()
+        return dict(r) if r else None
+
+    def pending(self, i, chat):
+        r = self.get(i)
+        if r:
+            return r["agent"]
+        from eth_account import Account
+        a = Account.create()
+        self.db.execute("insert into aster_traders values (?,?,?,?,?,?)",
+                        (i, str(chat), a.address, AS.seal(a.key.hex()), 0, time.time()))
+        self.db.commit()
+        return a.address
+
+    def approve(self, i, user):
+        r = self.get(i)
+        if not r:
+            raise AsterError("Send /autosave first to get the address to authorise.")
+        check_trader(user, AS.unseal(r["enc_key"]))
+        self.db.execute("update aster_traders set approved=1 where id=?", (i,))
+        self.db.commit()
+
+    def key(self, i):
+        r = self.get(i)
+        return AS.unseal(r["enc_key"]) if r and r["approved"] else None
+
+    def forget(self, i):
+        r = self.get(i)
+        self.db.execute("delete from aster_traders where id=?", (i,))
+        self.db.commit()
+        return r["agent"] if r else None
+
+
+def maybe_save(saver, traders, keys, i, pos):
+    """Aster twin of AutoSave.maybe_save: same rules, cooldowns, caps and log. Returns (chat, message) or None."""
+    rule = saver.rule(i)
+    login = keys.get(i)
+    key = traders.key(i)
+    if saver.killed or not rule or not rule["on_"] or not key or not login or not AS.available(rule["chat_id"]):
+        return None
+    if SAVE == "off" or (SAVE == "owner" and str(rule["chat_id"]) != str(C.OWNER_CHAT_ID or "")):
+        return None
+    user = login[0]
+    coin = pos["coin"]
+    if saver._recent(i, rule["cooldown_min"] * 60, coin) or saver._recent(i, 86400) >= rule["per_day"]:
+        return None
+    pct = saver.pct_for(pos, rule)
+    ok, qty, row, res = reduce(user, key, coin, pos["side"], pct, rule["max_pct"])
+    if not row:
+        return None
+    if ok and isinstance(res, dict) and str(res.get("status", "")).upper() in ("REJECTED", "EXPIRED", "CANCELED") \
+            and not float(res.get("executedQty") or 0):
+        ok = False
+    print(f"derisk aster {i} {coin} {pct}% qty={qty} ok={ok} {str(res)[:160]}", flush=True)
+    saver.db.execute("insert into saves values (?,?,?,?,?,?)", (time.time(), i, coin, pct, json.dumps(res)[:500], 1 if ok else 0))
+    saver.db.commit()
+    if not ok:
+        return rule["chat_id"], f"⚠️ De-risking tried to reduce your {coin} {pos['side']} on Aster but Aster said: {str(res)[:160]}"
+    amt = abs(float(row["positionAmt"]))
+    got = f" at ~{res.get('avgPrice')}" if isinstance(res, dict) and float(res.get("avgPrice") or 0) else ""
+    extra = ""
+    if row.get("marginType", "").lower() == "isolated" and AS.REFILL:
+        freed = float(row.get("isolatedWallet") or 0) * min(qty / amt, 1.0)
+        for share in (0.99, 0.5, 0.25):
+            m = math.floor(freed * share * 100) / 100
+            if m < 1:
+                break
+            try:
+                add_margin(user, key, row, m)
+                extra = f"\nFreed margin re-posted: ${m:,.2f}."
+                saver.db.execute("insert into saves values (?,?,?,?,?,?)", (time.time(), i, coin, 0, json.dumps({"refill": m}), -1))
+                saver.db.commit()
+                break
+            except AsterError as e:
+                print(f"refill aster {i} {coin} try={m} {e}", flush=True)
+        if not extra and freed >= 1:
+            extra = (f"\nThe freed margin (${freed:,.2f}) couldn't be re-posted, so liquidation distance is unchanged. "
+                     f"Add margin or reduce further.")
+    try:
+        now = _open_row(user, keys.get(i)[1], coin, pos["side"])
+        if now and float(now.get("liquidationPrice") or 0) and float(now.get("markPrice") or 0):
+            mk, lq = float(now["markPrice"]), float(now["liquidationPrice"])
+            extra += f" Liquidation is now {abs(mk - lq) / mk * 100:.1f}% away (was {pos.get('dist_pct', 0):.1f}%)."
+    except Exception:
+        pass
+    pct_done = round(qty / amt * 100) if amt else pct
+    return rule["chat_id"], (f"🛡 <b>De-risked on Aster:</b> closed {pct_done}% of your {coin} {pos['side']}{got}.{extra}\n"
+                             f"<i>Aegis only ever reduces. /autosave to change or stop.</i>")
