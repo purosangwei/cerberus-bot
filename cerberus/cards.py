@@ -521,3 +521,67 @@ def render_cached(name, html_doc, cache_dir):
     if not os.path.exists(path):
         render(html_doc, path, scale=1.5)
     return path
+
+
+# ---------------------------------------------------------------- proof card for a real save
+import os
+_ASSETS = os.path.join(os.path.dirname(__file__), "assets")
+
+
+def _b64file(path):
+    import base64
+    with open(path, "rb") as f:
+        return base64.b64encode(f.read()).decode()
+
+
+def level_color(dist_pct, levels=(15, 8, 4)):
+    from .risk import level_for_distance
+    return LEVEL[level_for_distance(dist_pct, *levels)][1]
+
+
+def save_doc(coin, side, lev, size, venue, was, now, levels=(15, 8, 4)):
+    """The save card: key visual on top, then was → now (each in its level's colour) and the position line."""
+    f = os.path.join(_ASSETS, "fonts")
+    top = _b64file(os.path.join(_ASSETS, "save-top.jpg"))
+    pct = lambda v: f"{v:.1f}%" if v is not None else "—"
+    nums = (f'<span style="color:{level_color(was, levels)}">{pct(was)}</span><span class="arrow">→</span>'
+            f'<span style="color:{level_color(now, levels)}">{pct(now)}</span>') if now is not None else \
+           f'<span style="color:{level_color(was, levels)}">{pct(was)}</span>'
+    lev_s = f" {lev:g}X" if lev else ""
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{{font-family:Mi;src:url(data:font/woff2;base64,{_b64file(os.path.join(f, 'michroma.woff2'))})}}
+@font-face{{font-family:Pct;src:url(data:font/woff2;base64,{_b64file(os.path.join(f, 'manrope-500.woff2'))});unicode-range:U+0025,U+2192,U+2014}}
+*{{margin:0;padding:0;box-sizing:border-box}}
+body{{width:1600px;background:#000}}
+.top{{height:820px;background:url(data:image/jpeg;base64,{top}) center/cover}}
+.panel{{background:#000;padding:56px 72px 60px;border-top:1px solid #11161f}}
+.row{{display:flex;justify-content:space-between;align-items:flex-end}}
+.k{{font:13px Mi;letter-spacing:.32em;color:#8a93a3}} .k b{{color:#fff;font-weight:400}}
+.big{{font:400 118px Pct,Mi;letter-spacing:-.01em;margin-top:14px;line-height:1}}
+.arrow{{color:#6f7888;margin:0 18px}}
+.tag{{font:13px Mi;letter-spacing:.32em;color:#3d8bff;text-align:right;line-height:1.2;padding-bottom:6px}}
+.rule{{height:1px;background:#1b222e;margin:44px 0 30px}}
+.stats{{display:flex;gap:110px;align-items:flex-end}}
+.s .k{{font-size:12px}} .s .v{{font:400 38px Pct,Mi;color:#fff;margin-top:12px}}
+.brand{{margin-left:auto;font:13px Mi;letter-spacing:.42em;color:#c9d0db}}
+</style></head><body><div class="top"></div><div class="panel">
+<div class="row"><div><div class="k"><b>POSITION</b> SAVED</div><div class="big">{nums}</div>
+<div class="k" style="margin-top:18px">FROM LIQUIDATION</div></div>
+<div class="tag">ONE REDUCE-ONLY ORDER<br><br><span style="color:#8a93a3">NO WITHDRAWAL ACCESS</span></div></div>
+<div class="rule"></div><div class="stats">
+<div class="s"><div class="k">POSITION</div><div class="v">{_e(coin.upper())} {_e(side.upper())}{lev_s}</div></div>
+<div class="s"><div class="k">SIZE</div><div class="v">{_e(size.upper())}</div></div>
+<div class="s"><div class="k">VENUE</div><div class="v">{_e(venue.upper())}</div></div>
+<div class="brand">AEGIS</div></div></div></body></html>"""
+
+
+def render_save(doc, path):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page(viewport={"width": 1600, "height": 1250})
+        pg.set_content(doc)
+        pg.wait_for_timeout(300)
+        pg.locator("body").screenshot(path=path, type="jpeg", quality=90)
+        b.close()
+    return path

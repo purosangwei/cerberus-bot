@@ -1179,16 +1179,34 @@ class Bot:
             moved = (f"{was:.1f}% → {now:.1f}% from liquidation" if was is not None and now is not None
                      else f"{was:.1f}% from liquidation, de-risked" if was is not None else "de-risked at Shield")
             line = f"{pos['coin']} {pos['side']}{lev} · {size} · {venue}"
-            if C.FEED_CHAT and (pos.get("value") or 0) >= float(os.environ.get("CERB_PROOF_MIN", "500") or 500):
-                self.send(C.FEED_CHAT, f"🛡 <b>Aegis saved a position</b>\n{line}\n🔴 {moved}\n\n"
-                                       "<i>Holders are shielded: at Shield, Aegis places a reduce-only order sized to restore "
-                                       "a safe margin buffer.</i>", self.feed_kb(), html=True)
-            if C.OWNER_CHAT_ID:
-                draft = (f"Aegis just saved a {pos['coin']} {pos['side']}{lev} ({size}) on {venue}.\n\n{moved}.\n\n"
-                         "Alerts are free. Holders are shielded.\n@AegisLiqBot")
-                self.send(C.OWNER_CHAT_ID, f"📣 <b>Proof post ready for X</b>\n<pre>{html.escape(draft)}</pre>", html=True, fancy=False)
+            public = C.FEED_CHAT and (pos.get("value") or 0) >= float(os.environ.get("CERB_PROOF_MIN", "500") or 500)
+            cap = (f"🛡 <b>Aegis saved a position</b>\n{line}\n🔴 {moved}\n\n"
+                   "<i>Holders are shielded: at Shield, Aegis places a reduce-only order sized to restore a safe margin buffer.</i>")
+            draft = (f"Aegis just saved a {pos['coin']} {pos['side']}{lev} ({size}) on {venue}.\n\n{moved}.\n\n"
+                     "Alerts are free. Holders are shielded.\n@AegisLiqBot")
+            chat = (self.saver.rule(addr) or {}).get("chat_id")
+            lv = self.levels_of(chat) if chat else None
+            levels = (lv["warn"], lv["danger"], lv["critical"]) if isinstance(lv, dict) else tuple(lv) if lv else (15, 8, 4)
         except Exception:
             traceback.print_exc()
+            return
+
+        def post():
+            path = None
+            try:
+                path = os.path.join(tempfile.gettempdir(), f"save-{int(time.time() * 1000)}.jpg")
+                cards.render_save(cards.save_doc(pos["coin"], pos["side"], pos.get("lev"), size, venue, was, now, levels), path)
+            except Exception:
+                traceback.print_exc()
+                path = None
+            if public:
+                if not (path and self._send_file("sendPhoto", "photo", C.FEED_CHAT, path, cap, self.feed_kb(), html=True, fancy=False)):
+                    self.send(C.FEED_CHAT, cap, self.feed_kb(), html=True)
+            if C.OWNER_CHAT_ID:
+                head = f"📣 <b>Proof post ready for X</b>\n<pre>{html.escape(draft)}</pre>"
+                if not (path and self._send_file("sendPhoto", "photo", C.OWNER_CHAT_ID, path, head, None, html=True, fancy=False)):
+                    self.send(C.OWNER_CHAT_ID, head, html=True, fancy=False)
+        threading.Thread(target=post, daemon=True).start()
 
     def on_liq(self, ev):
         with self.post_lock:
