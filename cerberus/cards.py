@@ -575,11 +575,11 @@ body{{width:1600px;background:#07080b;color:#eef1f6}}
   linear-gradient(90deg,rgba(170,179,194,.035) 1px,transparent 1px);background-size:64px 64px;pointer-events:none}}
 .top{{display:flex;justify-content:space-between;align-items:center;position:relative}}
 .brand{{font:20px Mi;letter-spacing:.32em;color:#aab3c2;display:flex;align-items:center;gap:14px}}
-.live{{font:16px Mi;letter-spacing:.3em;color:{lc};display:flex;align-items:center;gap:12px}}
-.live::before{{content:"";width:12px;height:12px;border-radius:50%;background:{lc};box-shadow:0 0 14px {lc}}}
+.live{{font:26px Mi;letter-spacing:.26em;color:{lc};display:flex;align-items:center;gap:12px}}
+.live::before{{content:"";width:16px;height:16px;border-radius:50%;background:{lc};box-shadow:0 0 14px {lc}}}
 .head{{margin-top:70px;position:relative}}
-.k{{font:15px Mi;letter-spacing:.34em;color:#8a93a3}}
-.pos{{font:76px Mi;margin-top:20px;letter-spacing:-.01em}} .pos em{{font-style:normal;color:#8a93a3}}
+.k{{font:26px Mi;letter-spacing:.3em;color:#aab3c2}}
+.pos{{font:52px Mi;margin-top:22px;letter-spacing:-.01em}} .pos em{{font-style:normal;color:#8a93a3}}
 .meta{{font:30px Mr;color:#aab3c2;margin-top:18px}}
 .track{{position:relative;margin:210px 0 0;height:22px}}
 .track .bar{{position:absolute;top:0;bottom:0;left:250px;right:0;border-radius:11px;overflow:hidden;background:#141922}}
