@@ -41,7 +41,12 @@ def held_pct(address, ca):
     pct = None if bal is None or not sup else bal * 100 / sup
     if pct is not None:
         _cache[key] = (time.time(), pct)
-    return pct
+        return pct
+    # BSC node unreachable: use the last balance we read (up to a day old), so a holder isn't skipped at Shield
+    # because of a hiccup. A wallet that sold still loses access once the chain can be read again.
+    if hit and time.time() - hit[0] < 86400:
+        return hit[1]
+    return None
 
 
 def is_holder(address, ca):
