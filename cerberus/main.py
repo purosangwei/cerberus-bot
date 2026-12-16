@@ -897,6 +897,16 @@ class Bot:
         if not AST.available(chat, C.OWNER_CHAT_ID):
             return self.send(chat, "🛡 <b>Aster is coming soon.</b>\nAlerts for Aster perps are on the way.", BACK_KB, html=True)
         sub = args[0].lower() if args else ""
+        if sub == "raw" and C.OWNER_CHAT_ID and str(chat) == str(C.OWNER_CHAT_ID):
+            for i in _ASK.for_chat(chat):
+                k = _ASK.get(i)
+                if k:
+                    try:
+                        txt = json.dumps(AST.raw(*k), indent=1)[:3800]
+                    except Exception as e:
+                        txt = repr(e)
+                    self.send(chat, f"<pre>{html.escape(txt)}</pre>", html=True, fancy=False)
+            return
         if sub == "forget":
             mine = _ASK.for_chat(chat)
             gone = [_ASK.agent_of(i) for i in mine]

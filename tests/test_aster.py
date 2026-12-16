@@ -50,7 +50,7 @@ def fake_get(url, timeout=None, headers=None):
     if u.path == "/fapi/v3/agent":
         return R(200, [{"agentAddress": "0x" + "11" * 20, "canRead": True, "canPerpTrade": True},
                        dict(agentAddress=q["signer"], agentName="Aegis", **state["rights"])])
-    if u.path == "/fapi/v3/account":
+    if u.path in ("/fapi/v3/account", "/fapi/v3/accountWithJoinMargin"):
         return R(200, ACCOUNT)
     if u.path == "/fapi/v3/positionRisk":
         return R(200, RISK)
@@ -96,6 +96,7 @@ ok("state is tagged Aster", st["venue"] == "aster")
 a = assess(st, 15, 8, 4, 70, 85, 95)
 p = a["positions"][0]
 ok("position mapped", p["coin"] == "ASTER" and p["side"] == "long" and abs(p["dist_pct"] - 5.0) < 0.1, p)
+ok("no false account alarm", a["account"]["level"] == "safe" if "level" in a["account"] else True, a["account"])
 ok("coin links to Aster", "asterdex.com/en/futures/v1/ASTERUSDT" in tgformat._coin("ASTER", "aster"))
 ok("status names Aster", "· Aster" in tgformat.status_caption(a["account"], a["positions"], "Aster"))
 

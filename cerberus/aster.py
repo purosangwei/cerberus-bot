@@ -162,11 +162,51 @@ def check_agent(user, agent_key):
     return a
 
 
+def _account(user, agent_key):
+    """The join-margin view first (it counts every collateral asset in Multi-Asset mode), then the plain one."""
+    try:
+        return _get("/fapi/v3/accountWithJoinMargin", user, agent_key)
+    except AsterError:
+        return _get("/fapi/v3/account", user, agent_key)
+
+
+def _risk(user, agent_key):
+    d = _get("/fapi/v3/positionRisk", user, agent_key)
+    return d if isinstance(d, list) else (d.get("data") or d.get("positions") or []) if isinstance(d, dict) else []
+
+
 def fetch(user, agent_key):
     from . import binance as BN
-    st = BN.to_state(_get("/fapi/v3/account", user, agent_key), _get("/fapi/v3/positionRisk", user, agent_key))
+    st = BN.to_state(_account(user, agent_key), _risk(user, agent_key))
     st["venue"] = "aster"
+    # Aster's account totals only count USDT, so in Multi-Asset mode they can read near zero while other collateral
+    # backs the positions, which made the account-margin check fire falsely. Each position's liquidation price
+    # already accounts for all collateral, so Aster accounts are judged by distance to liquidation only.
+    st["crossMaintenanceMarginUsed"] = "0"
     return st
+
+
+def raw(user, agent_key):
+    """What Aster returns for this account, trimmed to what matters (owner debugging)."""
+    out = {}
+    for path in ("/fapi/v3/accountWithJoinMargin", "/fapi/v3/account"):
+        try:
+            d = _get(path, user, agent_key)
+            out[path] = {"totals": {k: v for k, v in d.items() if k.startswith("total") or k in ("availableBalance",)},
+                         "assets": [a for a in d.get("assets", []) if float(a.get("walletBalance") or 0) or
+                                    float(a.get("marginBalance") or 0)],
+                         "positions": [p for p in d.get("positions", []) if float(p.get("positionAmt") or 0)]}
+        except Exception as e:
+            out[path] = str(e)[:200]
+    try:
+        r = _get("/fapi/v3/positionRisk", user, agent_key)
+        rows = r if isinstance(r, list) else r
+        out["positionRisk"] = {"type": type(r).__name__, "count": len(rows) if hasattr(rows, "__len__") else None,
+                               "open": [p for p in (rows if isinstance(rows, list) else []) if float(p.get("positionAmt") or 0)],
+                               "sample": rows[:1] if isinstance(rows, list) else str(rows)[:400]}
+    except Exception as e:
+        out["positionRisk"] = str(e)[:200]
+    return out
 
 
 # ---------------------------------------------------------------- storage
