@@ -513,6 +513,12 @@ class Bot:
         name = short(w["address"], w["label"])
         try:
             state = fetch_state(w["address"])
+        except AST.AsterError as e:
+            if "recognise" in str(e) or "isn't linked" in str(e):   # Aster dropped the API wallet: say so, offer removal
+                return self.send(chat, f"⚠️ {name}: Aster no longer recognises Aegis on this account, so I can't see it. "
+                                       "Remove it, or send /aster to link it again.",
+                                 {"inline_keyboard": [[_b("🗑  Remove", "rm:" + w["address"][:60], "danger")], [_b("◂  Menu", "menu")]]})
+            return self.send(chat, name + ": couldn't reach Aster just now.")
         except Exception:
             return self.send(chat, name + (": couldn't reach Binance just now." if BN.is_binance(w["address"]) else ": couldn't reach Aster just now." if AST.is_aster(w["address"]) else ": couldn't reach Hyperliquid just now."))
         a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
