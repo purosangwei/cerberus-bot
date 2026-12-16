@@ -539,47 +539,85 @@ def level_color(dist_pct, levels=(15, 8, 4)):
     return LEVEL[level_for_distance(dist_pct, *levels)][1]
 
 
-def save_doc(coin, side, lev, size, venue, was, now, levels=(15, 8, 4)):
-    """The save card: key visual on top, then was → now (each in its level's colour) and the position line."""
+def save_doc(coin, side, lev, size, venue, was, now, levels=(15, 8, 4), cut_pct=None, when=""):
+    """The save card, told as the event: whose position, how close it came, what Aegis did, where it landed.
+    A distance-to-liquidation track (liquidation on the left, safety to the right, level zones in their colours)
+    with a 'before' marker and an 'after' marker, each in its level's colour."""
     f = os.path.join(_ASSETS, "fonts")
-    top = _b64file(os.path.join(_ASSETS, "save-top.jpg"))
     pct = lambda v: f"{v:.1f}%" if v is not None else "—"
-    nums = (f'<span style="color:{level_color(was, levels)}">{pct(was)}</span><span class="arrow">→</span>'
-            f'<span style="color:{level_color(now, levels)}">{pct(now)}</span>') if now is not None else \
-           f'<span style="color:{level_color(was, levels)}">{pct(was)}</span>'
-    lev_s = f" {lev:g}X" if lev else ""
+    land = now if now is not None else was
+    wc, lc = level_color(was, levels), level_color(land, levels)
+    scale = 2 * levels[0]                                   # track spans 0 .. twice the Watch level
+    F = lambda v: max(0.0, min(1.0, (v or 0) / scale))
+    X = lambda v: 100 * F(v)
+    P = lambda v: f"calc(250px + (100% - 250px) * {F(v):.4f})"        # bar starts after the LIQUIDATION label
+    close = now is not None and X(now) - X(was) < 22
+    w, d, c = levels
+    zones = (f'<i style="left:0;width:{X(c)}%;background:{LEVEL["critical"][1]}"></i>'
+             f'<i style="left:{X(c)}%;width:{X(d) - X(c)}%;background:{LEVEL["danger"][1]}"></i>'
+             f'<i style="left:{X(d)}%;width:{X(w) - X(d)}%;background:{LEVEL["warn"][1]}"></i>'
+             f'<i style="left:{X(w)}%;width:{100 - X(w)}%;background:{LEVEL["safe"][1]}"></i>')
+    ticks = ""
+    after = (f'<div class="mk after" style="left:{P(now)};--c:{lc}"><div class="dot"></div>'
+             f'<div class="lab"><span>AFTER</span><b>{pct(now)}</b></div></div>') if now is not None else ""
+    move = (f'<div class="move" style="left:{P(was)};width:calc((100% - 250px) * {F(now) - F(was):.4f})"></div>') if now is not None else ""
+    lev_s = f" {lev:g}x" if lev else ""
+    did = f"Closed {cut_pct:g}% with one reduce-only order" if cut_pct else "One reduce-only order"
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{{font-family:Mi;src:url(data:font/woff2;base64,{_b64file(os.path.join(f, 'michroma.woff2'))})}}
 @font-face{{font-family:Pct;src:url(data:font/woff2;base64,{_b64file(os.path.join(f, 'manrope-500.woff2'))});unicode-range:U+0025,U+2192,U+2014}}
+@font-face{{font-family:Mr;src:url(data:font/woff2;base64,{_b64file(os.path.join(f, 'manrope-400.woff2'))})}}
+@font-face{{font-family:Ms;src:url(data:font/woff2;base64,{_b64file(os.path.join(f, 'manrope-600.woff2'))})}}
 *{{margin:0;padding:0;box-sizing:border-box}}
-body{{width:1600px;background:#000}}
-.top{{height:820px;background:url(data:image/jpeg;base64,{top}) center/cover}}
-.panel{{background:#000;padding:56px 72px 60px;border-top:1px solid #11161f}}
-.row{{display:flex;justify-content:space-between;align-items:flex-end}}
-.k{{font:13px Mi;letter-spacing:.32em;color:#8a93a3}} .k b{{color:#fff;font-weight:400}}
-.big{{font:400 118px Pct,Mi;letter-spacing:-.01em;margin-top:14px;line-height:1}}
-.arrow{{color:#6f7888;margin:0 18px}}
-.tag{{font:13px Mi;letter-spacing:.32em;color:#3d8bff;text-align:right;line-height:1.2;padding-bottom:6px}}
-.rule{{height:1px;background:#1b222e;margin:44px 0 30px}}
-.stats{{display:flex;gap:110px;align-items:flex-end}}
-.s .k{{font-size:12px}} .s .v{{font:400 38px Pct,Mi;color:#fff;margin-top:12px}}
-.brand{{margin-left:auto;font:13px Mi;letter-spacing:.42em;color:#c9d0db}}
-</style></head><body><div class="top"></div><div class="panel">
-<div class="row"><div><div class="k"><b>POSITION</b> SAVED</div><div class="big">{nums}</div>
-<div class="k" style="margin-top:18px">FROM LIQUIDATION</div></div>
-<div class="tag">ONE REDUCE-ONLY ORDER<br><br><span style="color:#8a93a3">NO WITHDRAWAL ACCESS</span></div></div>
-<div class="rule"></div><div class="stats">
-<div class="s"><div class="k">POSITION</div><div class="v">{_e(coin.upper())} {_e(side.upper())}{lev_s}</div></div>
-<div class="s"><div class="k">SIZE</div><div class="v">{_e(size.upper())}</div></div>
-<div class="s"><div class="k">VENUE</div><div class="v">{_e(venue.upper())}</div></div>
-<div class="brand">AEGIS</div></div></div></body></html>"""
+body{{width:1600px;background:#07080b;color:#eef1f6}}
+.card{{position:relative;padding:76px 96px 70px;background:radial-gradient(80% 90% at 80% 0%,#0f1a2e 0%,#07080b 62%)}}
+.card::before{{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(170,179,194,.035) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(170,179,194,.035) 1px,transparent 1px);background-size:64px 64px;pointer-events:none}}
+.top{{display:flex;justify-content:space-between;align-items:center;position:relative}}
+.brand{{font:20px Mi;letter-spacing:.32em;color:#aab3c2;display:flex;align-items:center;gap:14px}}
+.live{{font:16px Mi;letter-spacing:.3em;color:{lc};display:flex;align-items:center;gap:12px}}
+.live::before{{content:"";width:12px;height:12px;border-radius:50%;background:{lc};box-shadow:0 0 14px {lc}}}
+.head{{margin-top:70px;position:relative}}
+.k{{font:15px Mi;letter-spacing:.34em;color:#8a93a3}}
+.pos{{font:76px Mi;margin-top:20px;letter-spacing:-.01em}} .pos em{{font-style:normal;color:#8a93a3}}
+.meta{{font:30px Mr;color:#aab3c2;margin-top:18px}}
+.track{{position:relative;margin:210px 0 0;height:22px}}
+.track .bar{{position:absolute;top:0;bottom:0;left:250px;right:0;border-radius:11px;overflow:hidden;background:#141922}}
+.track .bar i{{position:absolute;top:0;bottom:0;opacity:.28}}
+.track u{{position:absolute;top:40px;transform:translateX(-50%);text-decoration:none;font:15px Pct,Mi;color:#6f7888}}
+.liq{{position:absolute;left:0;top:50%;transform:translateY(-50%);font:15px Mi;letter-spacing:.3em;color:{LEVEL["critical"][1]}}}
+.liq::after{{content:"";position:absolute;left:236px;top:-22px;width:4px;height:60px;background:{LEVEL["critical"][1]};border-radius:2px}}
+.move{{position:absolute;top:8px;height:6px;background:linear-gradient(90deg,{wc},{lc});border-radius:3px;box-shadow:0 0 18px {lc}88}}
+.mk{{position:absolute;top:50%;transform:translate(-50%,-50%)}}
+.mk .dot{{width:40px;height:40px;border-radius:50%;background:#07080b;border:8px solid var(--c);box-shadow:0 0 24px var(--c)}}
+.mk .lab{{position:absolute;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}}
+.mk .lab span{{display:block;font:14px Mi;letter-spacing:.32em;color:#8a93a3}}
+.mk .lab b{{display:block;font:400 56px Pct,Mi;color:var(--c);margin-top:8px}}
+.before .lab{{bottom:62px}} .after .lab{{bottom:62px}} .before.low .lab{{bottom:auto;top:62px}}
+.did{{display:flex;gap:28px;align-items:center;margin-top:{170 if close else 110}px;font:30px Mr;color:#eef1f6;position:relative}}
+.did .chk{{width:44px;height:44px;border-radius:50%;border:2px solid {lc};display:grid;place-items:center;color:{lc};font:24px Ms}}
+.did small{{font:24px Mr;color:#8a93a3;margin-left:auto}}
+.foot{{display:flex;justify-content:space-between;margin-top:56px;padding-top:28px;border-top:1px solid #1b222e;
+  font:22px Mr;color:#8a93a3;position:relative}} .foot b{{color:#eef1f6;font-weight:400}}
+</style></head><body><div class="card">
+<div class="top"><div class="brand"><svg width="32" height="32" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#e6eaf1" stroke-width="7"/><circle cx="60" cy="60" r="8" fill="#e6eaf1"/><path d="M60 8 A52 52 0 0 1 110.6 47.5" fill="none" stroke="#3d8bff" stroke-width="9" stroke-linecap="round"/></svg>AEGIS</div>
+<div class="live">POSITION SAVED{(" · " + _e(when)) if when else ""}</div></div>
+<div class="head"><div class="k">A TRADER'S</div>
+<div class="pos">{_e(coin.upper())} {_e(side.upper())}<em>{_e(lev_s.upper())}</em></div>
+<div class="meta">{_e(size)} on {_e(venue)}, pulled back from liquidation</div></div>
+<div class="track"><div class="liq">LIQUIDATION</div><div class="bar">{zones}</div>{ticks}{move}
+<div class="mk before{' low' if close else ''}" style="left:{P(was)};--c:{wc}"><div class="dot"></div><div class="lab"><span>BEFORE</span><b>{pct(was)}</b></div></div>
+{after}</div>
+<div class="did"><div class="chk">✓</div>{_e(did)}<small>No withdrawal access</small></div>
+<div class="foot"><span>Alerts are free. <b>Holders are protected.</b></span><span><b>$AEGIS</b> · @AegisLiqBot</span></div>
+</div></body></html>"""
 
 
 def render_save(doc, path):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        pg = b.new_page(viewport={"width": 1600, "height": 1250})
+        pg = b.new_page(viewport={"width": 1600, "height": 1000})
         pg.set_content(doc)
         pg.wait_for_timeout(300)
         pg.locator("body").screenshot(path=path, type="jpeg", quality=90)

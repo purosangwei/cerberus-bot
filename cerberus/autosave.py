@@ -91,6 +91,10 @@ class AutoSave:
         self.store = store
         self.db = store.db
         self.db.executescript(SCHEMA)
+        try:
+            self.db.execute("alter table autosave add column target_pct real")   # per-user save target (% from liq)
+        except Exception:
+            pass
         self.killed = False
 
     # ---------------------------------------------------------------- setup
@@ -169,7 +173,7 @@ class AutoSave:
         if not self.rule(address):
             return False
         for k, v in kw.items():
-            if k in ("on_", "max_pct", "per_day", "cooldown_min"):
+            if k in ("on_", "max_pct", "per_day", "cooldown_min", "target_pct"):
                 self.db.execute(f"update autosave set {k}=? where address=?", (v, address))
         self.db.commit()
         return True
@@ -188,16 +192,26 @@ class AutoSave:
             a.append(coin)
         return self.db.execute(q, a).fetchone()["n"]
 
+    def target_for(self, pos, rule):
+        """Where a save should land: the user's own target, else above Brace with a buffer (Brace x 1.25, the same
+        margin the alerts use before calling a position recovered), so the next wick doesn't trigger another cut."""
+        t = rule["target_pct"] if "target_pct" in rule.keys() and rule["target_pct"] else None
+        return t or pos.get("save_target") or 10.0
+
     def pct_for(self, pos, rule):
-        """How much of the position to close: Aegis's own cheapest fix for this coin, capped by the user's max."""
+        """How much to close so the position lands at the save target. The user's max always wins, so a save can
+        land short of the target, and the card then shows it honestly in that level's colour."""
+        from .risk import fix_for
         fix = pos.get("fix") or {}
+        t = self.target_for(pos, rule)
+        simple = fix_for(pos, t)
+        pct = max(simple["cut_pct"] if simple else 0, fix.get("cut_pct") or 0) or 25   # never less than the alert's own fix
         cut = fix.get("cut")
         if cut and cut.get("coin") == pos["coin"]:
-            pct = cut["pct"]
-        else:
-            pct = fix.get("cut_pct") or 25
-        pct = math.ceil(min(max(pct, 5), rule["max_pct"]))
-        return pct
+            # cross account with several positions: Aegis's own plan aims one level up; scale it to the save target
+            scale = (simple["cut_pct"] / fix["cut_pct"]) if simple and fix.get("cut_pct") else 1
+            pct = max(pct, cut["pct"] * max(scale, 1))
+        return math.ceil(min(max(pct, 5), rule["max_pct"]))
 
     def maybe_save(self, address, pos, exchange_for=None):
         """pos is a critical (Shield) position. Returns (chat_id, message) or None."""

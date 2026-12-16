@@ -116,6 +116,7 @@ def enrich(a, w, mkt=None, addr=None, now=None, factor=1.0):
             p["fix"] = None
             continue
         target = w["danger"] if p["level"] == "critical" else w["warn"]   # one level up first
+        p["save_target"] = round(w["danger"] * RELEASE, 2)               # auto-save lands past Brace, with a buffer
         f = fix_for(p, target)
         if f and p in cross and len(cross) > 1 and mkt:
             plan = edge.plan_fix(pos, p, target, mkt.mm, betas)

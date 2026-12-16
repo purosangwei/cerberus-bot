@@ -838,6 +838,18 @@ class Bot:
                                        f"Alerts stay free either way.", {"inline_keyboard": [self.ca_row(ca), [_b("◂  Menu", "menu")]]}, html=True)
         rule, ag = self.saver.rule(addr), self.saver.agent(addr)
         linked = bool(ag and ag["approved"])
+        if sub == "target" and args[1:]:
+            t = args[-1].lower().rstrip("%")
+            if t in ("default", "brace", "auto"):
+                self.saver.set(addr, target_pct=None)
+                return self.send(chat, "Saves will land past Brace with a buffer (Brace × 1.25). Your max % still wins.")
+            try:
+                v = float(t)
+                assert 2 <= v <= 50
+            except Exception:
+                return self.send(chat, "Use /autosave target 12 (% from liquidation, 2 to 50), or /autosave target default.")
+            self.saver.set(addr, target_pct=v)
+            return self.send(chat, f"Saves will aim to land {v:g}% from liquidation. Your max % per save still wins.")
         if sub == "max" and args[1:]:
             try:
                 v = float(args[-1].rstrip("%"))
@@ -856,9 +868,9 @@ class Bot:
         if linked and sub != "link":
             on = rule and rule["on_"]
             return self.send(chat, f"🛡 <b>Auto-save · {_html.escape(name)}</b>\n"
-                                   f"{'🟢 On' if on else '⚪ Off'} · closes up to {rule['max_pct']:g}% at 🔴 Shield · "
+                                   f"{'🟢 On' if on else '⚪ Off'} · at 🔴 Shield, lands {('%g%%' % rule['target_pct']) if rule['target_pct'] else 'past Brace'} · closes up to {rule['max_pct']:g}% · "
                                    f"max {rule['per_day']} a day\n\n"
-                                   f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave forget",
+                                   f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave target 12 · /autosave forget",
                              BACK_KB, html=True)
         link = self.saver.start_link(chat, addr)
         kb = {"inline_keyboard": [[{"text": "🔑  Approve in your wallet", "url": link}], [_b("◂  Menu", "menu")]]}
@@ -897,6 +909,18 @@ class Bot:
                                        f"/autosave again.{have}\n\nAlerts stay free either way.",
                                  {"inline_keyboard": ([self.ca_row(ca)] if ca else []) + [[_b("◂  Menu", "menu")]]}, html=True)
         rule, linked = self.saver.rule(i), bool(_ATR.key(i))
+        if sub == "target" and args[1:]:
+            t = args[-1].lower().rstrip("%")
+            if t in ("default", "brace", "auto"):
+                self.saver.set(i, target_pct=None)
+                return self.send(chat, "Saves will land past Brace with a buffer (Brace × 1.25). Your max % still wins.")
+            try:
+                v = float(t)
+                assert 2 <= v <= 50
+            except Exception:
+                return self.send(chat, "Use /autosave target 12 (% from liquidation, 2 to 50), or /autosave target default.")
+            self.saver.set(i, target_pct=v)
+            return self.send(chat, f"Saves will aim to land {v:g}% from liquidation. Your max % per save still wins.")
         if sub == "max" and args[1:]:
             try:
                 v = float(args[-1].rstrip("%"))
@@ -911,9 +935,9 @@ class Bot:
         if linked and rule:
             on = rule["on_"]
             return self.send(chat, f"🛡 <b>Auto-save · {_html.escape(name)} · Aster</b>\n"
-                                   f"{'🟢 On' if on else '⚪ Off'} · closes up to {rule['max_pct']:g}% at 🔴 Shield · "
+                                   f"{'🟢 On' if on else '⚪ Off'} · at 🔴 Shield, lands {('%g%%' % rule['target_pct']) if rule['target_pct'] else 'past Brace'} · closes up to {rule['max_pct']:g}% · "
                                    f"max {rule['per_day']} a day\n\n"
-                                   f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave forget", BACK_KB, html=True)
+                                   f"/autosave {'off' if on else 'on'} · /autosave max 50 · /autosave target 12 · /autosave forget", BACK_KB, html=True)
         agent = _ATR.pending(i, chat)
         return self.send(chat, f"🛡 <b>Auto-save for {_html.escape(name)} on Aster</b>\n\n"
                                "When a position hits 🔴 Shield, Aegis closes just enough of it to pull you back.\n\n"
@@ -1195,7 +1219,10 @@ class Bot:
             path = None
             try:
                 path = os.path.join(tempfile.gettempdir(), f"save-{int(time.time() * 1000)}.jpg")
-                cards.render_save(cards.save_doc(pos["coin"], pos["side"], pos.get("lev"), size, venue, was, now, levels), path)
+                cm = re.search(r"closed (\d+)%", msg)
+                cards.render_save(cards.save_doc(pos["coin"], pos["side"], pos.get("lev"), size, venue, was, now, levels,
+                                                 cut_pct=int(cm.group(1)) if cm else None,
+                                                 when=time.strftime("%H:%M UTC", time.gmtime())), path)
             except Exception:
                 traceback.print_exc()
                 path = None
