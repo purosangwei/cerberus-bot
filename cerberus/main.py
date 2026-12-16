@@ -29,6 +29,7 @@ from .protect import Protector
 from . import autosave as AS
 from . import holders as HOLD
 from . import binance as BN
+from . import aster as AST
 from .store import Store
 
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
@@ -44,11 +45,19 @@ MKT = edge.Market(info)
 
 
 _BNK = None   # Binance key store, set up with the bot
+_ASK = None   # Aster key store
+
+
+def keyed(address):
+    """A venue reached through a read-only API key (Binance, Aster), not a Hyperliquid address."""
+    return BN.is_binance(address) or AST.is_aster(address)
 
 
 def fetch_state(address):
     if BN.is_binance(address):
         return _BNK.fetch_state(address)
+    if AST.is_aster(address):
+        return _ASK.fetch_state(address)
     r = _S.post(C.API_URL + "/info", json={"type": "clearinghouseState", "user": address}, timeout=15)
     r.raise_for_status()
     st = r.json()
@@ -305,6 +314,8 @@ class Bot:
         self.saver = AS.AutoSave(self.store)
         global _BNK
         _BNK = BN.Keys(self.store)
+        global _ASK
+        _ASK = AST.Keys(self.store)
         self.api = f"https://api.telegram.org/bot{C.TELEGRAM_BOT_TOKEN}"
         self.post_queue, self.post_lock = [], threading.Lock()
         self.username = ""
@@ -496,7 +507,7 @@ class Bot:
         try:
             state = fetch_state(w["address"])
         except Exception:
-            return self.send(chat, name + (": couldn't reach Binance just now." if BN.is_binance(w["address"]) else ": couldn't reach Hyperliquid just now."))
+            return self.send(chat, name + (": couldn't reach Binance just now." if BN.is_binance(w["address"]) else ": couldn't reach Aster just now." if AST.is_aster(w["address"]) else ": couldn't reach Hyperliquid just now."))
         a = assess(state, w["warn"], w["danger"], w["critical"], C.ACCT_WARN, C.ACCT_DANGER, C.ACCT_CRITICAL)
         if not a["positions"]:
             return self.send(chat, status_text(state, w, w["address"]), ALERT_KB)
@@ -568,14 +579,16 @@ class Bot:
         if cmd == "/menu":
             return self.screen(chat, "menu")
         with self.lock:
-            bn_wait = self.store.get(f"await:{chat}") == "binance"
-        if bn_wait and not cmd.startswith("/"):
-            return self.binance_link(chat, parts, msg_id)
-        if bn_wait:   # any command cancels waiting for a key
+            key_wait = self.store.get(f"await:{chat}") or ""
+        if key_wait in ("binance", "aster") and not cmd.startswith("/"):
+            return (self.binance_link if key_wait == "binance" else self.aster_link)(chat, parts, msg_id)
+        if key_wait in ("binance", "aster"):   # any command cancels waiting for a key
             with self.lock:
                 self.store.put(f"await:{chat}", "")
         if cmd == "/binance":
             return self.binance_cmd(chat, args)
+        if cmd == "/aster":
+            return self.aster_cmd(chat, args)
         if cmd == "/ca":
             return self.ca_cmd(chat)
         if cmd == "/setca":
@@ -770,7 +783,7 @@ class Bot:
             return self.send(chat, "Guard a wallet first: /watch 0xYourAddress", BACK_KB)
         key = (args[1] if sub in ("on", "off", "max", "link", "forget") and len(args) > 1 else
                (args[0] if sub not in ("on", "off", "max", "link", "forget") and args else "")).lower()
-        hl = [w for w in ws if not BN.is_binance(w["address"])]          # auto-save acts on Hyperliquid only
+        hl = [w for w in ws if not keyed(w["address"])]                  # auto-save acts on Hyperliquid only
         pick = [w for w in ws if key and (w["address"] == key or w["label"].lower() == key)] or ([] if key else hl if len(hl) == 1 else [])
         if len(pick) != 1:
             if not hl:
@@ -778,8 +791,8 @@ class Bot:
             kb = [[_b(f"🛡  {short(w['address'], w['label'])}", f"as:{w['label'] or w['address']}"[:64])] for w in hl[:8]]
             return self.send(chat, "🛡 <b>Auto-save</b> · which wallet?", {"inline_keyboard": kb + [[_b("◂  Menu", "menu")]]}, html=True)
         w = pick[0]
-        if BN.is_binance(w["address"]):
-            return self.send(chat, "Auto-save works on Hyperliquid wallets only. Binance keys here are read-only, on purpose.", BACK_KB)
+        if keyed(w["address"]):
+            return self.send(chat, "Auto-save works on Hyperliquid wallets only. Binance and Aster keys here are read-only, on purpose.", BACK_KB)
         addr, name = w["address"], short(w["address"], w["label"])
         if AS.ENABLED == "holders" and not owner and sub not in ("off", "forget"):
             ca = self.ca()
@@ -873,6 +886,54 @@ class Bot:
             i = _BNK.add(chat, key, secret)
         self.watch(chat, i, "Binance")
 
+    # ---------------------------------------------------------------- Aster perps (read-only keys)
+    def aster_cmd(self, chat, args):
+        if not AST.available(chat, C.OWNER_CHAT_ID):
+            return self.send(chat, "🛡 <b>Aster is coming soon.</b>\nAlerts for Aster perps are on the way.", BACK_KB, html=True)
+        sub = args[0].lower() if args else ""
+        mine = _ASK.for_chat(chat)
+        if sub == "forget":
+            for i in mine:
+                _ASK.forget(i)
+                self.store.remove_watch(chat, i)
+            return self.send(chat, "Done. Aegis deleted your Aster key" + ("s" if len(mine) > 1 else "") +
+                             ". Delete it in Aster too (API Management).", BACK_KB)
+        with self.lock:
+            self.store.put(f"await:{chat}", "aster")
+            self.store.commit()
+        return self.send(chat, "🛡 <b>Guard your Aster perps</b>\n\n"
+                               "1. Aster › <b>API Management</b> › create an API key\n"
+                               "2. Give it <b>reading only</b>. No trading, no transfers.\n"
+                               "3. Send me the <b>API key</b> and <b>secret</b> in one message, with a space between.\n\n"
+                               "<blockquote>Read-only keys can't trade or move anything. Aegis tests every key and refuses "
+                               "any that can trade. I delete your message the moment I've read it and store the key encrypted.</blockquote>\n"
+                               "/aster forget removes it.", BACK_KB, html=True)
+
+    def aster_link(self, chat, parts, msg_id):
+        if msg_id:   # get the secret out of the chat history straight away
+            try:
+                self.tg("deleteMessage", {"chat_id": chat, "message_id": msg_id})
+            except Exception:
+                pass
+        toks = [t for t in parts if len(t) >= 32]
+        if len(toks) != 2:
+            return self.send(chat, "I need the API key and the secret in one message, with a space between. "
+                                   "Send them again, or /menu to stop.", BACK_KB)
+        key, secret = toks
+        try:
+            AST.check_key(key, secret)
+        except AST.AsterError as e:
+            return self.send(chat, f"⚠️ {e}", BACK_KB)
+        except Exception:
+            traceback.print_exc()
+            return self.send(chat, "Couldn't reach Aster just now. Try again in a minute.", BACK_KB)
+        with self.lock:
+            if len(self.store.watches(chat)) >= 10:
+                self.store.put(f"await:{chat}", "")
+                return self.send(chat, "You can guard up to 10 wallets. Remove one first.", BACK_KB)
+            i = _ASK.add(chat, key, secret)
+        self.watch(chat, i, "Aster")
+
     def on_button(self, cq):
         chat = (cq.get("message") or {}).get("chat", {}).get("id")
         data = cq.get("data", "")
@@ -883,6 +944,8 @@ class Bot:
                 self.screen(chat, data)
             elif data == "binance":
                 self.binance_cmd(chat, [])
+            elif data == "aster":
+                self.aster_cmd(chat, [])
             elif data.startswith("as:"):
                 self.autosave_cmd(chat, [data[3:]], bool(C.OWNER_CHAT_ID) and str(chat) == str(C.OWNER_CHAT_ID))
             elif data == "status":
@@ -1121,6 +1184,8 @@ class Bot:
         threading.Thread(target=lambda: print("poster alive", flush=True), daemon=True).start()
         if BN.ENABLED != "off":
             threading.Thread(target=lambda: print("binance reachable:", BN.ping(), flush=True), daemon=True).start()
+        if AST.ENABLED != "off":
+            threading.Thread(target=lambda: print("aster reachable:", AST.ping(), flush=True), daemon=True).start()
         while True:
             try:
                 r = _S.get(self.api + "/getUpdates", params={"timeout": 25, "offset": offset}, timeout=35).json()

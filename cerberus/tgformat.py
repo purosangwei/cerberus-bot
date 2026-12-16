@@ -24,6 +24,8 @@ def _px(x):
 def _coin(c, venue=None):
     if venue == "binance":
         return f'<a href="https://www.binance.com/en/futures/{_e(c)}USDT">{_e(c)}</a>'
+    if venue == "aster":
+        return f'<a href="https://www.asterdex.com/en/futures/v1/{_e(c)}USDT">{_e(c)}</a>'
     return f'<a href="https://app.hyperliquid.xyz/trade/{_e(c)}">{_e(c)}</a>'
 
 
@@ -72,7 +74,7 @@ def status_caption(account, positions, wallet, max_lines=6):
     risky = [p for p in positions if p["level"] != "safe"]
     worst = max([account["level"]] + [p["level"] for p in positions], key=order.index)
     n = len(positions)
-    venue = {"binance": "Binance Futures", "hyperliquid": "Hyperliquid"}.get((positions[0].get("venue") if positions else "") or "", "")
+    venue = {"binance": "Binance Futures", "aster": "Aster", "hyperliquid": "Hyperliquid"}.get((positions[0].get("venue") if positions else "") or "", "")
     tag = f" · {venue}" if venue else ""
     if risky:
         head = f"{DOT[worst]} <b>{_e(wallet)}</b>{tag} · {len(risky)} need{'s' if len(risky) == 1 else ''} attention"
