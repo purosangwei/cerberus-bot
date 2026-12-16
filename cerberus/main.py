@@ -1165,6 +1165,31 @@ class Bot:
                 self.send(chat, text)
 
     # ---------------------------------------------------------------- live liquidation feed
+    def proof(self, addr, pos, msg):
+        """A real save, posted anonymously to the live feed, plus a ready-to-post X draft for the owner.
+        No address, no exact size: coin, side, leverage, a rounded size and how far liquidation moved."""
+        if not msg.startswith("🛡 <b>De-risked"):
+            return
+        try:
+            m = re.search(r"Liquidation is now ([\d.]+)% away", msg)
+            was, now = pos.get("dist_pct"), (float(m.group(1)) if m else None)
+            venue = "Aster" if AST.is_aster(addr) else "Hyperliquid"
+            size = tgformat.usd_short(pos.get("value") or 0)
+            lev = f" {pos['lev']:g}x" if pos.get("lev") else ""
+            moved = (f"{was:.1f}% → {now:.1f}% from liquidation" if was is not None and now is not None
+                     else f"{was:.1f}% from liquidation, de-risked" if was is not None else "de-risked at Shield")
+            line = f"{pos['coin']} {pos['side']}{lev} · {size} · {venue}"
+            if C.FEED_CHAT and (pos.get("value") or 0) >= float(os.environ.get("CERB_PROOF_MIN", "500") or 500):
+                self.send(C.FEED_CHAT, f"🛡 <b>Aegis saved a position</b>\n{line}\n🔴 {moved}\n\n"
+                                       "<i>Holders are shielded: at Shield, Aegis places a reduce-only order sized to restore "
+                                       "a safe margin buffer.</i>", self.feed_kb(), html=True)
+            if C.OWNER_CHAT_ID:
+                draft = (f"Aegis just saved a {pos['coin']} {pos['side']}{lev} ({size}) on {venue}.\n\n{moved}.\n\n"
+                         "Alerts are free. Holders are shielded.\n@AegisLiqBot")
+                self.send(C.OWNER_CHAT_ID, f"📣 <b>Proof post ready for X</b>\n<pre>{html.escape(draft)}</pre>", html=True, fancy=False)
+        except Exception:
+            traceback.print_exc()
+
     def on_liq(self, ev):
         with self.post_lock:
             self.quiet_pool = [e for e in getattr(self, "quiet_pool", []) if e["t"] >= ev["t"] - C.FEED_QUIET_SEC * 1000] + [ev]
@@ -1282,6 +1307,7 @@ class Bot:
                                         saved = self.saver.maybe_save(addr, pos)
                                 if saved:
                                     self.send(saved[0], saved[1], html=True)
+                                    self.proof(addr, pos, saved[1])
                             except Exception:
                                 traceback.print_exc()
             except Exception:
