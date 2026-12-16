@@ -162,12 +162,17 @@ def check_agent(user, agent_key):
     return a
 
 
+_last_account = {}
+
+
 def _account(user, agent_key):
     """The join-margin view first (it counts every collateral asset in Multi-Asset mode), then the plain one."""
     try:
-        return _get("/fapi/v3/accountWithJoinMargin", user, agent_key)
+        d = _get("/fapi/v3/accountWithJoinMargin", user, agent_key)
     except AsterError:
-        return _get("/fapi/v3/account", user, agent_key)
+        d = _get("/fapi/v3/account", user, agent_key)
+    _last_account[user] = d
+    return d
 
 
 def _risk(user, agent_key):
@@ -183,6 +188,19 @@ def fetch(user, agent_key):
     # backs the positions, which made the account-margin check fire falsely. Each position's liquidation price
     # already accounts for all collateral, so Aster accounts are judged by distance to liquidation only.
     st["crossMaintenanceMarginUsed"] = "0"
+    # In Multi-Asset mode the USDT totals miss other collateral (e.g. BNB). availableBalance is Aster's own
+    # USD-equivalent of what's free across all collateral, so free + margin in use is the account's real value.
+    try:
+        acct = _last_account.get(user) or {}
+        mb = float(acct.get("totalMarginBalance") or 0)
+        im = float(acct.get("totalInitialMargin") or 0)
+        av = float(acct.get("availableBalance") or 0)
+        if av + im > mb:
+            v = str(round(av + im, 2))
+            st["crossMarginSummary"]["accountValue"] = v
+            st["marginSummary"]["accountValue"] = v
+    except (TypeError, ValueError):
+        pass
     return st
 
 

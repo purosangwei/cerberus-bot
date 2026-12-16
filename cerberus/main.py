@@ -902,10 +902,13 @@ class Bot:
                 k = _ASK.get(i)
                 if k:
                     try:
-                        txt = json.dumps(AST.raw(*k), indent=1)[:3800]
+                        r = AST.raw(*k)
+                        parts = [("positionRisk", r.pop("positionRisk", None))] + list(r.items())
                     except Exception as e:
-                        txt = repr(e)
-                    self.send(chat, f"<pre>{html.escape(txt)}</pre>", html=True, fancy=False)
+                        parts = [("error", repr(e))]
+                    for name, part in parts:
+                        txt = name + "\n" + json.dumps(part, separators=(",", ":"))[:3800]
+                        self.send(chat, f"<pre>{html.escape(txt)}</pre>", html=True, fancy=False)
             return
         if sub == "forget":
             mine = _ASK.for_chat(chat)
