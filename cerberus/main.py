@@ -909,15 +909,16 @@ class Bot:
                                "2. Name it Aegis and paste this address:\n"
                                f"<code>{agent}</code>\n"
                                "3. Tick <b>Read</b> only, set Days Valid to MAX, Authorise.\n"
-                               "4. Send me the wallet address you log in to Aster with.\n\n"
+                               "4. Send me the wallet address you log in to Aster with (0x… or Solana).\n\n"
                                "<blockquote>Aegis made this API wallet and keeps its key. You never send a private key. "
                                "Read only means it can see your positions and nothing else. Aegis checks this and "
                                "refuses it if it can trade or withdraw.</blockquote>\n"
                                "/aster forget removes it.", BACK_KB, html=True)
 
     def aster_link(self, chat, parts, msg_id):
-        user = next((t for t in parts if t.lower().startswith("0x")), "")
-        if len(user) > 42:   # looks like a private key: get it out of the chat, never use it
+        user = next((t for t in parts if AST.is_login(t)), "")
+        tok = parts[0] if parts else ""
+        if not user and (len(tok) > 60 or (tok.lower().startswith("0x") and len(tok) > 42)):   # a private key: delete, never use
             try:
                 self.tg("deleteMessage", {"chat_id": chat, "message_id": msg_id})
             except Exception:

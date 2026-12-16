@@ -18,6 +18,7 @@ def ok(name, cond, extra=""):
     fails += 0 if cond else 1
 
 USER = "0x" + "ab" * 20
+SOLUSER = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
 ACCOUNT = {"totalInitialMargin": "300", "totalMaintMargin": "40", "totalMarginBalance": "900", "availableBalance": "600",
            "positions": [{"symbol": "ASTERUSDT", "positionSide": "BOTH", "initialMargin": "300", "positionAmt": "1000"}]}
 RISK = [{"symbol": "ASTERUSDT", "positionAmt": "1000", "entryPrice": "1.50", "markPrice": "1.40", "unRealizedProfit": "-100",
@@ -41,7 +42,8 @@ def fake_get(url, timeout=None, headers=None):
             "domain": {"name": "AsterSignTransaction", "version": "1", "chainId": 1666,
                        "verifyingContract": "0x0000000000000000000000000000000000000000"}, "message": {"msg": msg}}
     who = Account.recover_message(encode_typed_data(full_message=data), signature=q["signature"])
-    if who.lower() != q["signer"].lower() or q.get("asterChain") != "Mainnet" or q.get("user") != USER:
+    if who.lower() != q["signer"].lower() or q.get("user") not in (USER, SOLUSER) \
+            or (q["user"] == USER) != (q.get("asterChain") == "Mainnet"):
         return R(400, {"code": -1022, "msg": "Signature for this request is not valid."})
     if not state["approved"]:
         return R(400, {"code": -1000, "msg": "No agent found"})
@@ -101,6 +103,10 @@ j, agent2 = ks.pending(111)
 ok("next /aster makes a fresh wallet", j != i and agent2 != agent)
 ok("ids are as:", AST.is_aster(i) and not BN.is_binance(i))
 ok("owner only by default", AST.available(1, 1) and not AST.available(2, 1))
+
+k, _ = ks.pending(222)
+ok("solana login links", ks.link(222, SOLUSER) == k and ks.get(k)[0] == SOLUSER)
+ok("solana reads sent without asterChain", "asterChain" not in state["urls"][-1] and SOLUSER in state["urls"][-1])
 
 from cerberus import main as M
 M._ASK = ks

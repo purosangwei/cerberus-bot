@@ -29,6 +29,12 @@ CHAIN_ID = 1666
 ENABLED = os.environ.get("CERB_ASTER", "owner").lower()      # off | owner | on
 PREFIX = "as:"
 ADDR = re.compile(r"^0x[0-9a-fA-F]{40}$")
+SOL = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+
+
+def is_login(user):
+    """An Aster login: an EVM (0x) or a Solana (base58) wallet address."""
+    return bool(ADDR.match(user or "") or SOL.match(user or ""))
 
 SCHEMA = """
 create table if not exists aster_agents (id text primary key, chat_id text, user text, agent text, enc_key text,
@@ -100,7 +106,9 @@ def _get(path, user=None, agent_key=None, params=None):
     url = FAPI + path
     if agent_key:
         from eth_account import Account
-        params.update(asterChain=CHAIN, user=user, signer=Account.from_key(agent_key).address, nonce=_nonce())
+        if ADDR.match(user or ""):
+            params["asterChain"] = CHAIN               # Aster's EVM demo sends it; its Solana demo doesn't
+        params.update(user=user, signer=Account.from_key(agent_key).address, nonce=_nonce())
     q = "&".join(f"{k}={v}" for k, v in params.items())
     if agent_key:
         q += "&signature=" + sign(agent_key, q)
@@ -182,8 +190,9 @@ class Keys:
 
     def link(self, chat, user):
         """Check the chat's pending agent against the account, then mark it linked. Returns the watch id."""
-        if not ADDR.match(user or ""):
-            raise AsterError("That doesn't look like a wallet address. Send the 0x address you log in to Aster with.")
+        if not is_login(user):
+            raise AsterError("That doesn't look like a wallet address. Send the address you log in to Aster with "
+                             "(0x… or a Solana address).")
         r = self.db.execute("select * from aster_agents where chat_id=? and linked=0", (str(chat),)).fetchone()
         if not r:
             raise AsterError("Send /aster first to get the Aegis API wallet address.")
