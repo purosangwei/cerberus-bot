@@ -56,6 +56,7 @@ def fake_get(url, timeout=None, headers=None):
         return R(200, RISK)
     raise AssertionError(u.path)
 AST.requests.get = fake_get
+AST.requests.request = lambda method, url, **k: fake_get(url, **k)
 
 store = Store()
 ks = AST.Keys(store)
