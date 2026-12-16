@@ -891,47 +891,51 @@ class Bot:
         if not AST.available(chat, C.OWNER_CHAT_ID):
             return self.send(chat, "🛡 <b>Aster is coming soon.</b>\nAlerts for Aster perps are on the way.", BACK_KB, html=True)
         sub = args[0].lower() if args else ""
-        mine = _ASK.for_chat(chat)
         if sub == "forget":
+            mine = _ASK.for_chat(chat)
+            gone = [_ASK.agent_of(i) for i in mine]
             for i in mine:
                 _ASK.forget(i)
                 self.store.remove_watch(chat, i)
-            return self.send(chat, "Done. Aegis deleted your Aster key" + ("s" if len(mine) > 1 else "") +
-                             ". Delete it in Aster too (API Management).", BACK_KB)
+            tail = ("\n\nAlso delete it on Aster (API Management › Pro API):\n" +
+                    "\n".join(f"<code>{g}</code>" for g in gone if g)) if gone else ""
+            return self.send(chat, "Done. Aegis has deleted its Aster API wallet." + tail, BACK_KB, html=True)
         with self.lock:
+            _, agent = _ASK.pending(chat)
             self.store.put(f"await:{chat}", "aster")
             self.store.commit()
         return self.send(chat, "🛡 <b>Guard your Aster perps</b>\n\n"
-                               "1. Aster › <b>API Management</b> › create an API key\n"
-                               "2. Give it <b>reading only</b>. No trading, no transfers.\n"
-                               "3. Send me the <b>API key</b> and <b>secret</b> in one message, with a space between.\n\n"
-                               "<blockquote>Read-only keys can't trade or move anything. Aegis tests every key and refuses "
-                               "any that can trade. I delete your message the moment I've read it and store the key encrypted.</blockquote>\n"
+                               "1. Aster › API Management › <b>Pro API</b> › <b>Authorise New API Wallet</b>\n"
+                               "2. Name it Aegis and paste this address:\n"
+                               f"<code>{agent}</code>\n"
+                               "3. Tick <b>Read</b> only, set Days Valid to MAX, Authorise.\n"
+                               "4. Send me the wallet address you log in to Aster with.\n\n"
+                               "<blockquote>Aegis made this API wallet and keeps its key. You never send a private key. "
+                               "Read only means it can see your positions and nothing else. Aegis checks this and "
+                               "refuses it if it can trade or withdraw.</blockquote>\n"
                                "/aster forget removes it.", BACK_KB, html=True)
 
     def aster_link(self, chat, parts, msg_id):
-        if msg_id:   # get the secret out of the chat history straight away
+        user = next((t for t in parts if t.lower().startswith("0x")), "")
+        if len(user) > 42:   # looks like a private key: get it out of the chat, never use it
             try:
                 self.tg("deleteMessage", {"chat_id": chat, "message_id": msg_id})
             except Exception:
                 pass
-        toks = [t for t in parts if len(t) >= 32]
-        if len(toks) != 2:
-            return self.send(chat, "I need the API key and the secret in one message, with a space between. "
-                                   "Send them again, or /menu to stop.", BACK_KB)
-        key, secret = toks
+            return self.send(chat, "⚠️ That looked like a private key, so I deleted it and didn't keep it. "
+                                   "Never send a private key. I only need the wallet address you log in to Aster with.",
+                             BACK_KB)
         try:
-            AST.check_key(key, secret)
+            with self.lock:
+                if len(self.store.watches(chat)) >= 10:
+                    self.store.put(f"await:{chat}", "")
+                    return self.send(chat, "You can guard up to 10 wallets. Remove one first.", BACK_KB)
+            i = _ASK.link(chat, user)
         except AST.AsterError as e:
             return self.send(chat, f"⚠️ {e}", BACK_KB)
         except Exception:
             traceback.print_exc()
             return self.send(chat, "Couldn't reach Aster just now. Try again in a minute.", BACK_KB)
-        with self.lock:
-            if len(self.store.watches(chat)) >= 10:
-                self.store.put(f"await:{chat}", "")
-                return self.send(chat, "You can guard up to 10 wallets. Remove one first.", BACK_KB)
-            i = _ASK.add(chat, key, secret)
         self.watch(chat, i, "Aster")
 
     def on_button(self, cq):

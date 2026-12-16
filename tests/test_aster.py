@@ -1,9 +1,12 @@
-"""Aster read-only support, offline: the read-only key test, encrypted storage, state mapping, routing and labels."""
+"""Aster Pro API (V3) support, offline: Aegis-made API wallet, read-only check, signing, state mapping, routing."""
 import os, sys, tempfile, secrets
 os.environ["CERB_VAULT_KEY"] = secrets.token_hex(32)
 os.environ["CERB_ASTER"] = "owner"
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from urllib.parse import urlparse, parse_qsl
+from eth_account import Account
+from eth_account.messages import encode_typed_data
 from cerberus import aster as AST, binance as BN, tgformat
 from cerberus.risk import assess
 from cerberus.store import Store
@@ -14,75 +17,96 @@ def ok(name, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + name, "" if cond else extra)
     fails += 0 if cond else 1
 
+USER = "0x" + "ab" * 20
 ACCOUNT = {"totalInitialMargin": "300", "totalMaintMargin": "40", "totalMarginBalance": "900", "availableBalance": "600",
            "positions": [{"symbol": "ASTERUSDT", "positionSide": "BOTH", "initialMargin": "300", "positionAmt": "1000"}]}
 RISK = [{"symbol": "ASTERUSDT", "positionAmt": "1000", "entryPrice": "1.50", "markPrice": "1.40", "unRealizedProfit": "-100",
          "liquidationPrice": "1.33", "leverage": "5", "marginType": "cross", "isolatedWallet": "0", "positionSide": "BOTH"}]
 
-PERM = BN.BinanceError("Binance didn't accept that key. Check you copied the API key and secret correctly, and that reading is enabled.")
-calls = []
-def fake_get(base, path, key, secret, params=None, signed=True):
-    calls.append((base, path))
-    if path in ("/fapi/v4/account", "/fapi/v2/account"):
-        if key == "bad":
-            raise PERM
-        return ACCOUNT
-    if path == "/fapi/v2/positionRisk":
-        return RISK
-    if path == "/fapi/v1/positionMargin/history":
-        if fake_get.mode == "readonly":
-            raise PERM                                   # -2015: no rights for a TRADE endpoint
-        if fake_get.mode == "odd":
-            raise BN.BinanceError("Binance said: Illegal characters found in parameter")
-        return []                                        # a trading key gets an answer
-    raise AssertionError(path)
-BN._get = fake_get
+class R:
+    def __init__(s, code, d): s.status_code, s._d = code, d
+    def json(s): return s._d
 
-fake_get.mode = "readonly"
-ok("read-only key accepted", AST.check_key("k" * 64, "s" * 64) is True)
-ok("asks Aster, not Binance", all(b == AST.FAPI for b, _ in calls), calls)
-fake_get.mode = "trade"
-try:
-    AST.check_key("k" * 64, "s" * 64); ok("trading key refused", False)
-except AST.AsterError as e:
-    ok("trading key refused", "can trade" in str(e), e)
-fake_get.mode = "odd"
-try:
-    AST.check_key("k" * 64, "s" * 64); ok("unclear answer refused", False)
-except AST.AsterError as e:
-    ok("unclear answer refused", "read-only" in str(e), e)
-try:
-    AST.check_key("bad", "s" * 64); ok("wrong key refused", False)
-except AST.AsterError as e:
-    ok("wrong key refused, worded for Aster", "Aster" in str(e) and "Binance" not in str(e), e)
+state = {"rights": dict(canRead=True, canPerpTrade=False, canSpotTrade=False, canWithdraw=False), "approved": True, "urls": []}
+def fake_get(url, timeout=None, headers=None):
+    state["urls"].append(url)
+    u = urlparse(url); q = dict(parse_qsl(u.query, keep_blank_values=True))
+    if u.path == "/fapi/v1/ping":
+        return R(200, {})
+    # the signature must recover to the signer, over the query exactly as sent before &signature=
+    msg = u.query.split("&signature=")[0]
+    data = {"types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
+            {"name": "chainId", "type": "uint256"}, {"name": "verifyingContract", "type": "address"}],
+            "Message": [{"name": "msg", "type": "string"}]}, "primaryType": "Message",
+            "domain": {"name": "AsterSignTransaction", "version": "1", "chainId": 1666,
+                       "verifyingContract": "0x0000000000000000000000000000000000000000"}, "message": {"msg": msg}}
+    who = Account.recover_message(encode_typed_data(full_message=data), signature=q["signature"])
+    if who.lower() != q["signer"].lower() or q.get("asterChain") != "Mainnet" or q.get("user") != USER:
+        return R(400, {"code": -1022, "msg": "Signature for this request is not valid."})
+    if not state["approved"]:
+        return R(400, {"code": -1000, "msg": "No agent found"})
+    if u.path == "/fapi/v3/agent":
+        return R(200, [{"agentAddress": "0x" + "11" * 20, "canRead": True, "canPerpTrade": True},
+                       dict(agentAddress=q["signer"], agentName="Aegis", **state["rights"])])
+    if u.path == "/fapi/v3/account":
+        return R(200, ACCOUNT)
+    if u.path == "/fapi/v3/positionRisk":
+        return R(200, RISK)
+    raise AssertionError(u.path)
+AST.requests.get = fake_get
 
-st = AST.fetch("k", "s")
+store = Store()
+ks = AST.Keys(store)
+i, agent = ks.pending(111)
+ok("agent address made", AST.ADDR.match(agent) is not None)
+ok("same address if asked twice", ks.pending(111) == (i, agent))
+raw = store.db.execute("select enc_key from aster_agents").fetchone()["enc_key"]
+ok("agent key stored encrypted", "0x" not in raw[:4] and len(raw) > 64)
+
+try:
+    ks.link(111, "hello"); ok("bad address refused", False)
+except AST.AsterError as e:
+    ok("bad address refused", "wallet address" in str(e), e)
+
+state["approved"] = False
+try:
+    ks.link(111, USER); ok("not yet authorised", False)
+except AST.AsterError as e:
+    ok("not yet authorised", "recognise" in str(e) and "Pro API" in str(e), e)
+state["approved"] = True
+
+for k, word in (("canPerpTrade", "perps"), ("canSpotTrade", "spot"), ("canWithdraw", "withdraw")):
+    state["rights"] = dict(canRead=True, canPerpTrade=False, canSpotTrade=False, canWithdraw=False, **{})
+    state["rights"][k] = True
+    try:
+        ks.link(111, USER); ok(f"refused with {word}", False)
+    except AST.AsterError as e:
+        ok(f"refused with {word}", word in str(e) and "Read" in str(e), e)
+ok("not linked after refusals", ks.get(i) is None)
+
+state["rights"] = dict(canRead=True, canPerpTrade=False, canSpotTrade=False, canWithdraw=False)
+ok("read-only links", ks.link(111, USER) == i and ks.get(i)[0] == USER)
+ok("signed v3 reads only", all("/fapi/v3/" in x for x in state["urls"] if "signature=" in x))
+ok("never touches trading paths", not any(p in x for x in state["urls"] for p in ("/order", "approveAgent", "updateAgent")))
+
+st = ks.fetch_state(i)
 ok("state is tagged Aster", st["venue"] == "aster")
 a = assess(st, 15, 8, 4, 70, 85, 95)
 p = a["positions"][0]
 ok("position mapped", p["coin"] == "ASTER" and p["side"] == "long" and abs(p["dist_pct"] - 5.0) < 0.1, p)
-ok("position carries the venue", p["venue"] == "aster")
 ok("coin links to Aster", "asterdex.com/en/futures/v1/ASTERUSDT" in tgformat._coin("ASTER", "aster"))
-cap = tgformat.status_caption(a["account"], a["positions"], "Aster")
-ok("status names Aster", "· Aster" in cap, cap)
+ok("status names Aster", "· Aster" in tgformat.status_caption(a["account"], a["positions"], "Aster"))
 
-store = Store()
-ks = AST.Keys(store)
-i = ks.add(111, "k" * 64, "s" * 64)
-ok("ids are as:", i.startswith("as:") and AST.is_aster(i) and not BN.is_binance(i))
-raw = store.db.execute("select enc_key, enc_secret from aster_keys").fetchone()
-ok("stored encrypted", "k" * 64 not in raw["enc_key"] and "s" * 64 not in raw["enc_secret"])
-ok("round trip", ks.get(i) == ("k" * 64, "s" * 64))
-ok("per chat", ks.for_chat(111) == [i] and ks.for_chat(222) == [])
-ok("forget", ks.forget(i) == 1 and ks.get(i) is None)
-
+j, agent2 = ks.pending(111)
+ok("next /aster makes a fresh wallet", j != i and agent2 != agent)
+ok("ids are as:", AST.is_aster(i) and not BN.is_binance(i))
 ok("owner only by default", AST.available(1, 1) and not AST.available(2, 1))
 
 from cerberus import main as M
 M._ASK = ks
-j = ks.add(111, "k" * 64, "s" * 64)
-ok("bot routes as: to Aster", M.fetch_state(j)["venue"] == "aster")
-ok("keyed venues skip auto-save", M.keyed(j) and M.keyed("bn:1234") and not M.keyed("0x" + "1" * 40))
+ok("bot routes as: to Aster", M.fetch_state(i)["venue"] == "aster")
+ok("keyed venues skip auto-save", M.keyed(i) and M.keyed("bn:1234") and not M.keyed("0x" + "1" * 40))
+ok("forget", ks.forget(i) == 1 and ks.get(i) is None)
 
 print("\n" + ("ALL PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
